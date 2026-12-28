@@ -97,15 +97,37 @@ function PinnedAlertWatcherActive({
 
 			for (const q of queries) {
 				const fn = toolProvider[q.tool];
-				if (!fn) return false;
+				if (!fn) {
+					await overlap((ctx) =>
+						plain.rpc(
+							{
+								op: "reportAlertState",
+								args: { id: card.id, matched: false, lastError: `Unknown query tool "${q.tool}"` },
+							},
+							ctx,
+						),
+					);
+					return false;
+				}
 				try {
 					const data = await fn(q.args);
-					// Skip reporting on transient fetch failures (leave previous alert state untouched).
+					// Skip reporting matched change on transient fetch failures (leave previous alert state untouched).
 					if (data && typeof data === "object" && (data as { ok?: boolean }).ok === false) {
+						const errMsg = String((data as { error?: unknown }).error ?? `${q.tool} query returned ok: false`);
+						await overlap((ctx) =>
+							plain.rpc(
+								{ op: "reportAlertState", args: { id: card.id, matched: false, lastError: errMsg } },
+								ctx,
+							),
+						);
 						return false;
 					}
 					scope[q.ident] = data;
-				} catch {
+				} catch (err) {
+					const errMsg = err instanceof Error ? err.message : String(err);
+					await overlap((ctx) =>
+						plain.rpc({ op: "reportAlertState", args: { id: card.id, matched: false, lastError: errMsg } }, ctx),
+					);
 					return false;
 				}
 			}
@@ -113,11 +135,16 @@ function PinnedAlertWatcherActive({
 			let matched = false;
 			try {
 				matched = evaluateAlertExpression(card.alert.when, scope);
-			} catch {
+			} catch (err) {
+				const errMsg = err instanceof Error ? err.message : String(err);
+				await overlap((ctx) =>
+					plain.rpc({ op: "reportAlertState", args: { id: card.id, matched: false, lastError: errMsg } }, ctx),
+				);
 				return true;
 			}
 
-			if (cancelled || matched === card.alert.active) return true;
+			if (cancelled) return true;
+			if (matched === card.alert.active && !card.alert.lastError) return true;
 			await overlap((ctx) => plain.rpc({ op: "reportAlertState", args: { id: card.id, matched } }, ctx));
 			return true;
 		};

@@ -214,7 +214,8 @@ export default defineFacet((host, self) => {
 						case "reportAlertState": {
 							const id = String(a.id ?? "");
 							if (!id) throw invalid("args", "genui: id is required");
-							const res = store.reportAlertState(session, id, a.matched === true);
+							const lastError = typeof a.lastError === "string" ? a.lastError : null;
+							const res = store.reportAlertState(session, id, a.matched === true, lastError);
 							if (!res) return null;
 							if (res.changed) notify(session, "agent", res.card);
 							return res.card;

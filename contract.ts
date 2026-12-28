@@ -42,7 +42,7 @@ export type GenuiSignal = Static<typeof GenuiSignal>;
  * pending user-edits notice for the worker prompt, and RPC dispatcher.
  */
 export const SessionGenui = genuiPlugin.remote("session", {
-	version: 1,
+	version: 2,
 	params: { session: SessionId },
 	hostAddress: () => Server(),
 	admission: obj({}),

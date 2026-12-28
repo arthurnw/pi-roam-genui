@@ -12,6 +12,7 @@ export type CardAlert = {
 	readonly active: boolean;
 	readonly acked: boolean;
 	readonly firedAt: string | null;
+	readonly lastError: string | null;
 };
 
 export type StoredCard = {
@@ -48,6 +49,7 @@ type CardRow = {
 	alert_active: number;
 	alert_acked: number;
 	alert_fired_at: string | null;
+	alert_last_error: string | null;
 	revision: number;
 	created_at: string;
 	updated_at: string;
@@ -71,6 +73,7 @@ const MIGRATIONS = [
 		alert_active INTEGER NOT NULL DEFAULT 0,
 		alert_acked INTEGER NOT NULL DEFAULT 0,
 		alert_fired_at TEXT,
+		alert_last_error TEXT,
 		revision INTEGER NOT NULL DEFAULT 1,
 		created_at TEXT NOT NULL,
 		updated_at TEXT NOT NULL,
@@ -86,6 +89,7 @@ const EXTRA_COLUMNS: readonly (readonly [name: string, ddl: string])[] = [
 	["alert_active", "INTEGER NOT NULL DEFAULT 0"],
 	["alert_acked", "INTEGER NOT NULL DEFAULT 0"],
 	["alert_fired_at", "TEXT"],
+	["alert_last_error", "TEXT"],
 ];
 
 function clampInterval(sec: number | undefined): number {
@@ -125,6 +129,7 @@ function rowToCard(row: CardRow): StoredCard {
 					active: row.alert_active !== 0,
 					acked: row.alert_acked !== 0,
 					firedAt: row.alert_fired_at ?? null,
+					lastError: row.alert_last_error ?? null,
 				}
 			: null,
 		revision: row.revision,
@@ -393,19 +398,42 @@ export class GenuiStore {
 	 * - true -> true: no-op (respects existing acked state so dismissed alerts don't re-fire)
 	 * - true -> false: clears active & acked so future false -> true will fire again
 	 */
-	reportAlertState(sessionId: string, id: string, matched: boolean): { card: StoredCard; changed: boolean } | null {
+	reportAlertState(
+		sessionId: string,
+		id: string,
+		matched: boolean,
+		lastError?: string | null,
+	): { card: StoredCard; changed: boolean } | null {
 		const existing = this.getCard(sessionId, id);
 		if (!existing || !existing.alert) return null;
+		const now = new Date().toISOString();
+
+		// Transient error: keep active/acked untouched, only record diagnostic if changed.
+		if (lastError) {
+			if (existing.alert.lastError === lastError) return { card: existing, changed: false };
+			this.#db
+				.prepare("UPDATE genui_cards SET alert_last_error = ?, updated_at = ? WHERE session_id = ? AND id = ?")
+				.run(lastError, now, sessionId, id);
+			return { card: this.getCard(sessionId, id)!, changed: false };
+		}
+
 		const prevActive = existing.alert.active;
 		if (prevActive === matched) {
+			if (existing.alert.lastError !== null) {
+				this.#db
+					.prepare(
+						"UPDATE genui_cards SET alert_last_error = NULL, updated_at = ? WHERE session_id = ? AND id = ?",
+					)
+					.run(now, sessionId, id);
+				return { card: this.getCard(sessionId, id)!, changed: false };
+			}
 			return { card: existing, changed: false };
 		}
-		const now = new Date().toISOString();
 		if (matched) {
 			this.#db
 				.prepare(
 					`UPDATE genui_cards
-					 SET alert_active = 1, alert_acked = 0, alert_fired_at = ?, revision = ?, updated_at = ?
+					 SET alert_active = 1, alert_acked = 0, alert_fired_at = ?, alert_last_error = NULL, revision = ?, updated_at = ?
 					 WHERE session_id = ? AND id = ?`,
 				)
 				.run(now, existing.revision + 1, now, sessionId, id);
@@ -413,7 +441,7 @@ export class GenuiStore {
 			this.#db
 				.prepare(
 					`UPDATE genui_cards
-					 SET alert_active = 0, alert_acked = 0, alert_fired_at = NULL, revision = ?, updated_at = ?
+					 SET alert_active = 0, alert_acked = 0, alert_fired_at = NULL, alert_last_error = NULL, revision = ?, updated_at = ?
 					 WHERE session_id = ? AND id = ?`,
 				)
 				.run(existing.revision + 1, now, sessionId, id);
