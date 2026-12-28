@@ -216,6 +216,11 @@
 	color: var(--semantic-color-text-on-primary-fill);
 }
 
+.anw-genui-tb-dot.is-alert {
+	background: var(--semantic-color-focus-ring-negative);
+	color: var(--semantic-color-text-on-primary-fill);
+}
+
 /* Shared dev-native component chrome */
 .anw-genui-panel {
 	border: 1px solid var(--semantic-color-border-secondary);

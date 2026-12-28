@@ -17,7 +17,40 @@ import { useLiveHostTools } from "./live-tools.ts";
 
 const WATCH_MEMBERS = ["signal", "pinnedCount", "alertCount"] as const;
 
+// Ensure at most one active alert watcher & toast portal per session even if both header and titlebar mount.
+const mountedWatchers = new Map<string, symbol>();
+
 export function PinnedAlertWatcher({
+	session,
+	conversation,
+}: {
+	readonly session: SessionId;
+	readonly conversation: ConversationKey;
+}) {
+	const tokenRef = useRef<symbol | null>(null);
+	if (tokenRef.current === null) tokenRef.current = Symbol("genui-alert-watcher");
+	const [isOwner, setIsOwner] = useState(false);
+
+	useEffect(() => {
+		const token = tokenRef.current!;
+		if (!mountedWatchers.has(session)) {
+			mountedWatchers.set(session, token);
+			setIsOwner(true);
+		} else {
+			setIsOwner(mountedWatchers.get(session) === token);
+		}
+		return () => {
+			if (mountedWatchers.get(session) === token) {
+				mountedWatchers.delete(session);
+			}
+		};
+	}, [session]);
+
+	if (!isOwner) return null;
+	return <PinnedAlertWatcherActive conversation={conversation} session={session} />;
+}
+
+function PinnedAlertWatcherActive({
 	session,
 	conversation,
 }: {
@@ -57,23 +90,23 @@ export function PinnedAlertWatcher({
 		if (!plain || alertCards.length === 0) return;
 		let cancelled = false;
 
-		const evaluateCard = async (card: StoredCard) => {
-			if (!card.alert?.when || cancelled) return;
+		const evaluateCard = async (card: StoredCard): Promise<boolean> => {
+			if (!card.alert?.when || cancelled) return false;
 			const queries = extractQueryStatements(card.source);
 			const scope: Record<string, unknown> = { state: card.state };
 
 			for (const q of queries) {
 				const fn = toolProvider[q.tool];
-				if (!fn) return;
+				if (!fn) return false;
 				try {
 					const data = await fn(q.args);
 					// Skip reporting on transient fetch failures (leave previous alert state untouched).
 					if (data && typeof data === "object" && (data as { ok?: boolean }).ok === false) {
-						return;
+						return false;
 					}
 					scope[q.ident] = data;
 				} catch {
-					return;
+					return false;
 				}
 			}
 
@@ -81,21 +114,30 @@ export function PinnedAlertWatcher({
 			try {
 				matched = evaluateAlertExpression(card.alert.when, scope);
 			} catch {
-				return;
+				return true;
 			}
 
-			if (cancelled || matched === card.alert.active) return;
+			if (cancelled || matched === card.alert.active) return true;
 			await overlap((ctx) => plain.rpc({ op: "reportAlertState", args: { id: card.id, matched } }, ctx));
+			return true;
 		};
 
+		const inFlight = new Set<string>();
 		const tick = () => {
 			const now = Date.now();
 			for (const card of alertCards) {
+				if (inFlight.has(card.id)) continue;
 				const intervalMs = Math.max(5, card.alert?.intervalSec ?? 15) * 1000;
 				const last = lastCheckedRef.current.get(card.id) ?? 0;
 				if (now - last >= intervalMs) {
-					lastCheckedRef.current.set(card.id, now);
-					void evaluateCard(card);
+					inFlight.add(card.id);
+					void evaluateCard(card)
+						.then((ok) => {
+							if (ok) lastCheckedRef.current.set(card.id, Date.now());
+						})
+						.finally(() => {
+							inFlight.delete(card.id);
+						});
 				}
 			}
 		};

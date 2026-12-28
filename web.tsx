@@ -18,6 +18,7 @@ import {
 import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
 import { switchesPage } from "@earendil-works/pi-roam/v1/web/harness";
 import {
+	type ComposerButtonProps,
 	composerPart,
 	type EntryRendererProps,
 	entryRenderer,
@@ -267,20 +268,38 @@ function PinnedHeaderButton({
 	);
 }
 
-function PinnedTitleBarButton() {
+function PinnedTitleBarButton({ where }: ComposerButtonProps) {
 	const { t } = useMessages(messages);
 	const side = useSessionSide();
+	const session = where.session;
+	const conversation = where.conversation;
+	const hold = useHeld(SessionGenui, session ? { session } : undefined, HEADER_MEMBERS);
+	const pinnedCount = hold.kind === "ready" ? hold.held.data.pinnedCount : 0;
+	const alertCount = hold.kind === "ready" ? hold.held.data.alertCount : 0;
+
 	if (!side) return null;
+	const label =
+		alertCount > 0
+			? `${t("openPane")} (${pinnedCount} pinned, ${alertCount} alert${alertCount === 1 ? "" : "s"})`
+			: pinnedCount > 0
+				? `${t("openPane")} (${pinnedCount})`
+				: t("openPane");
 	return (
-		<TitleBarItem id={genuiPlugin.id("open-pinned")}>
-			<IconButton
-				aria-label={t("openPane")}
-				onClick={() => side.open(PinnedCardsPane, undefined)}
-				title={t("openPane")}
-			>
-				<Pin size={15} />
-			</IconButton>
-		</TitleBarItem>
+		<>
+			{session && conversation ? <PinnedAlertWatcher conversation={conversation} session={session} /> : null}
+			<TitleBarItem id={genuiPlugin.id("open-pinned")}>
+				<IconButton aria-label={label} onClick={() => side.open(PinnedCardsPane, undefined)} title={label}>
+					<span className="anw-genui-tb-icon">
+						{alertCount > 0 ? <BellRing size={15} /> : <Pin size={15} />}
+						{alertCount > 0 ? (
+							<span className="anw-genui-tb-dot is-alert">{alertCount}</span>
+						) : pinnedCount > 0 ? (
+							<span className="anw-genui-tb-dot">{pinnedCount}</span>
+						) : null}
+					</span>
+				</IconButton>
+			</TitleBarItem>
+		</>
 	);
 }
 
