@@ -36,9 +36,25 @@ import { messages } from "./messages.ts";
 import { GenuiCardEntry, type GenuiCardEntryData, genuiPlugin } from "./plugin.ts";
 import { PinnedAlertWatcher } from "./src/web/alert-watcher.tsx";
 import { CardSurface } from "./src/web/card-surface.tsx";
+import { usePinnedCards } from "./src/web/use-pinned-cards.ts";
 
 const SIGNAL_MEMBERS = ["signal", "pinnedCount", "alertCount"] as const;
 const HEADER_MEMBERS = ["pinnedCount", "alertCount"] as const;
+const EMPTY_STATE: Record<string, unknown> = {};
+
+function usePinnedBadge(session: SessionId | undefined) {
+	const { t } = useMessages(messages);
+	const hold = useHeld(SessionGenui, session ? { session } : undefined, HEADER_MEMBERS);
+	const pinnedCount = hold.kind === "ready" ? hold.held.data.pinnedCount : 0;
+	const alertCount = hold.kind === "ready" ? hold.held.data.alertCount : 0;
+	const label =
+		alertCount > 0
+			? `${t("openPane")} (${pinnedCount} pinned, ${alertCount} alert${alertCount === 1 ? "" : "s"})`
+			: pinnedCount > 0
+				? `${t("openPane")} (${pinnedCount})`
+				: t("openPane");
+	return { pinnedCount, alertCount, label };
+}
 
 function PinnedIcon() {
 	return <Pin size={15} />;
@@ -126,7 +142,7 @@ function GenuiTranscriptEntry({ entry, session, conversation }: EntryRendererPro
 				onTogglePin={handleTogglePin}
 				pinned={card?.pinned ?? false}
 				revision={card?.revision ?? 1}
-				serverState={card?.state ?? {}}
+				serverState={card?.state ?? EMPTY_STATE}
 				session={session}
 				source={card?.source ?? initialSource}
 				surface="inline"
@@ -140,28 +156,7 @@ function GenuiTranscriptEntry({ entry, session, conversation }: EntryRendererPro
 function PinnedCardsPaneView({ session, conversation }: SidePartProps<undefined>) {
 	const { t } = useMessages(messages);
 	const { overlap } = useAction();
-	const hold = useHeld(SessionGenui, { session }, SIGNAL_MEMBERS);
-	const signal = hold.kind === "ready" ? hold.held.data.signal : null;
-	const plain = hold.kind === "ready" ? hold.held.plain : undefined;
-
-	const [cards, setCards] = useState<StoredCard[]>([]);
-	const [loaded, setLoaded] = useState(false);
-
-	const fetchPinned = useCallback(async () => {
-		if (!plain) return;
-		const res = await overlap((ctx) => plain.list({ pinnedOnly: true }, ctx));
-		if (res.kind === "done") {
-			setCards(res.value);
-		}
-		setLoaded(true);
-	}, [plain, overlap]);
-
-	useEffect(() => {
-		if (!plain) return;
-		if (signal?.revision !== undefined || signal === null) {
-			void fetchPinned();
-		}
-	}, [plain, signal, fetchPinned]);
+	const { hold, plain, cards, loaded, refresh: fetchPinned } = usePinnedCards(session);
 
 	if (hold.kind === "loading") return <div className="anw-genui-pane-status">{t("loading")}</div>;
 	if (hold.kind === "unavailable") return <NotAvailable />;
@@ -223,19 +218,10 @@ function PinnedHeaderButton({
 	readonly session: SessionId;
 	readonly conversation: ConversationKey;
 }) {
-	const { t } = useMessages(messages);
 	const side = useSessionSide();
-	const hold = useHeld(SessionGenui, { session }, HEADER_MEMBERS);
-	const pinnedCount = hold.kind === "ready" ? hold.held.data.pinnedCount : 0;
-	const alertCount = hold.kind === "ready" ? hold.held.data.alertCount : 0;
+	const { pinnedCount, alertCount, label } = usePinnedBadge(session);
 
 	if (!side) return null;
-	const label =
-		alertCount > 0
-			? `${t("openPane")} (${pinnedCount} pinned, ${alertCount} alert${alertCount === 1 ? "" : "s"})`
-			: pinnedCount > 0
-				? `${t("openPane")} (${pinnedCount})`
-				: t("openPane");
 	return (
 		<>
 			<PinnedAlertWatcher conversation={conversation} session={session} />
@@ -259,21 +245,11 @@ function PinnedHeaderButton({
 }
 
 function PinnedTitleBarButton({ where }: ComposerButtonProps) {
-	const { t } = useMessages(messages);
 	const side = useSessionSide();
-	const session = where.session;
-	const conversation = where.conversation;
-	const hold = useHeld(SessionGenui, session ? { session } : undefined, HEADER_MEMBERS);
-	const pinnedCount = hold.kind === "ready" ? hold.held.data.pinnedCount : 0;
-	const alertCount = hold.kind === "ready" ? hold.held.data.alertCount : 0;
+	const { session, conversation } = where;
+	const { pinnedCount, alertCount, label } = usePinnedBadge(session);
 
 	if (!side) return null;
-	const label =
-		alertCount > 0
-			? `${t("openPane")} (${pinnedCount} pinned, ${alertCount} alert${alertCount === 1 ? "" : "s"})`
-			: pinnedCount > 0
-				? `${t("openPane")} (${pinnedCount})`
-				: t("openPane");
 	return (
 		<>
 			{session && conversation ? <PinnedAlertWatcher conversation={conversation} session={session} /> : null}

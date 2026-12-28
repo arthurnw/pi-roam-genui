@@ -11,7 +11,6 @@ export type GenuiHostContextValue = {
 	readonly cardState: Record<string, unknown>;
 	readonly mergeCardState: (patch: Record<string, unknown>) => void;
 	readonly openFile: (filePath: string, line?: number, origin?: Element) => void;
-	readonly canOpenFile: (filePath: string) => boolean;
 	readonly openChanges: () => void;
 	readonly readFileText: (filePath: string) => Promise<string | null>;
 	readonly sendToAgent: (text: string) => Promise<void>;

@@ -3,15 +3,13 @@
 // and 3 Pi Roam host actions, removing unsafe arbitrary-HTML/external-media components.
 
 import { type ComponentType, createElement } from "react";
-import {
-	AcceptanceView,
-	CodeTourView,
-	DecisionView,
-	DiffView,
-	GitChangesView,
-	PlanView,
-	TestsView,
-} from "../components/dev-components.tsx";
+import { AcceptanceView } from "../components/acceptance-view.tsx";
+import { CodeTourView } from "../components/code-tour-view.tsx";
+import { DecisionView } from "../components/decision-view.tsx";
+import { DiffView } from "../components/diff-view.tsx";
+import { GitChangesView } from "../components/git-changes-view.tsx";
+import { PlanView } from "../components/plan-view.tsx";
+import { TestsView } from "../components/tests-view.tsx";
 import { baseOpenuiLibrary, defineAction, defineComponent } from "../generated/openui-web.js";
 import {
 	DEV_COMPONENT_SPECS,

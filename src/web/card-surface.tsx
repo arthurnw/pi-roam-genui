@@ -188,8 +188,6 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 		[fileLinking],
 	);
 
-	const canOpenFile = useCallback((filePath: string) => fileLinking?.named(filePath) === true, [fileLinking]);
-
 	const openChanges = useCallback(() => {
 		side?.open(ChangesPaneToken, conversation);
 	}, [side, conversation]);
@@ -248,13 +246,6 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 		[openFile, openChanges, copyText, sendToAgent],
 	);
 
-	const handleStateUpdate = useCallback(
-		(nextState: Record<string, unknown>) => {
-			schedulePersist(nextState);
-		},
-		[schedulePersist],
-	);
-
 	const hostValue = useMemo<GenuiHostContextValue>(
 		() => ({
 			session,
@@ -263,7 +254,6 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 			cardState: localState,
 			mergeCardState: schedulePersist,
 			openFile,
-			canOpenFile,
 			openChanges,
 			readFileText,
 			sendToAgent,
@@ -276,7 +266,6 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 			localState,
 			schedulePersist,
 			openFile,
-			canOpenFile,
 			openChanges,
 			readFileText,
 			sendToAgent,
@@ -385,7 +374,7 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 									library={genuiLibrary}
 									onAction={handleAction}
 									onError={setRenderErrors}
-									onStateUpdate={handleStateUpdate}
+									onStateUpdate={schedulePersist}
 									response={source}
 									toolProvider={toolProvider}
 								>

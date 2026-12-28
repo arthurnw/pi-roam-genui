@@ -4,18 +4,17 @@
 
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
-import { useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
+import { useAction } from "@earendil-works/pi-roam/v1/web";
 import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { BellRing, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { DEFAULT_ALERT_INTERVAL_SEC, MIN_ALERT_INTERVAL_SEC, SessionGenui, type StoredCard } from "../../contract.ts";
+import { DEFAULT_ALERT_INTERVAL_SEC, MIN_ALERT_INTERVAL_SEC, type StoredCard } from "../../contract.ts";
 import { PinnedCardsPane } from "../../contract.web.ts";
 import { evaluateAlertExpression } from "../openui/alert-expr.ts";
 import { extractQueryStatements } from "../openui/query-extract.ts";
 import { useLiveHostTools } from "./live-tools.ts";
-
-const WATCH_MEMBERS = ["signal", "pinnedCount", "alertCount"] as const;
+import { usePinnedCards } from "./use-pinned-cards.ts";
 
 // Ensure at most one active alert watcher & toast portal per session even if multiple surfaces mount,
 // with clean handoff if the current owner unmounts.
@@ -77,29 +76,11 @@ function PinnedAlertWatcherActive({
 }) {
 	const { overlap } = useAction();
 	const side = useSessionSide();
-	const hold = useHeld(SessionGenui, { session }, WATCH_MEMBERS);
-	const plain = hold.kind === "ready" ? hold.held.plain : undefined;
-	const signal = hold.kind === "ready" ? hold.held.data.signal : null;
+	const { plain, cards: pinnedCards, refresh: fetchPinned } = usePinnedCards(session);
 	const { toolProvider } = useLiveHostTools(session, conversation);
 
-	const [pinnedCards, setPinnedCards] = useState<StoredCard[]>([]);
 	const lastCheckedRef = useRef<Map<string, number>>(new Map());
 	const notifiedRef = useRef<Set<string>>(new Set());
-
-	const fetchPinned = useCallback(async () => {
-		if (!plain) return;
-		const res = await overlap((ctx) => plain.list({ pinnedOnly: true }, ctx));
-		if (res.kind === "done") {
-			setPinnedCards(res.value);
-		}
-	}, [plain, overlap]);
-
-	useEffect(() => {
-		if (!plain) return;
-		if (signal?.revision !== undefined || signal === null) {
-			void fetchPinned();
-		}
-	}, [plain, signal, fetchPinned]);
 
 	const alertCards = useMemo(() => pinnedCards.filter((c) => Boolean(c.alert?.when)), [pinnedCards]);
 
