@@ -31,8 +31,9 @@ import {
 	ThemeProvider,
 	useRendererQuery,
 } from "../generated/openui-web.js";
-import { extractQueryStatements } from "../openui/alert-expr.ts";
+import { GENUI_ACTION_NAMES } from "../openui/dev-specs.ts";
 import { genuiLibrary } from "../openui/library.tsx";
+import { extractQueryStatements } from "../openui/query-extract.ts";
 import { GenuiHostContext, type GenuiHostContextValue } from "./host-context.tsx";
 import { useLiveHostTools } from "./live-tools.ts";
 import { currentColorScheme, GENUI_DARK_THEME, GENUI_LIGHT_THEME, subscribeColorScheme } from "./theme.ts";
@@ -214,17 +215,17 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 	const handleAction = useCallback(
 		(event: ActionEvent) => {
 			const type = String(event.type);
-			if (type === "OpenFile") {
+			if (type === GENUI_ACTION_NAMES.openFile) {
 				const p = typeof event.params?.path === "string" ? event.params.path : "";
 				const line = typeof event.params?.line === "number" ? event.params.line : undefined;
 				if (p) openFile(p, line);
 				return;
 			}
-			if (type === "OpenChanges") {
+			if (type === GENUI_ACTION_NAMES.openChanges) {
 				openChanges();
 				return;
 			}
-			if (type === "Copy") {
+			if (type === GENUI_ACTION_NAMES.copy) {
 				const text = typeof event.params?.text === "string" ? event.params.text : "";
 				if (text) void copyText(text);
 				return;

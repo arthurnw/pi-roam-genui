@@ -134,69 +134,23 @@ const noop = () => null;
 const extended = library.extend({
 	components: {
 		remove: [...specs.REMOVED_OPENUI_COMPONENTS],
-		add: [
+		add: specs.DEV_COMPONENT_SPECS.map((spec) =>
 			defineComponent({
-				name: "Diff",
-				props: specs.DiffPropsSchema,
-				description: "Unified code diff with syntax tinting and click-to-open in Pi Files/Changes.",
+				name: spec.name,
+				props: spec.props,
+				description: spec.description,
 				component: noop,
 			}),
-			defineComponent({
-				name: "Tests",
-				props: specs.TestsPropsSchema,
-				description: "Test run summary with pass/fail filters, failure messages, and clickable file:line links.",
-				component: noop,
-			}),
-			defineComponent({
-				name: "Acceptance",
-				props: specs.AcceptancePropsSchema,
-				description: "Proof-of-done acceptance criteria list with statuses, notes, and clickable evidence links.",
-				component: noop,
-			}),
-			defineComponent({
-				name: "Decision",
-				props: specs.DecisionPropsSchema,
-				description: "Interactive weighted criteria comparison matrix with live weight sliders and ranking.",
-				component: noop,
-			}),
-			defineComponent({
-				name: "GitChanges",
-				props: specs.GitChangesPropsSchema,
-				description: "Changed git files list with status badges, +/- line counts, and click-to-open diffs.",
-				component: noop,
-			}),
-			defineComponent({
-				name: "Plan",
-				props: specs.PlanPropsSchema,
-				description: "Interactive engineering plan with step statuses, risk badges, and clickable file links.",
-				component: noop,
-			}),
-			defineComponent({
-				name: "CodeTour",
-				props: specs.CodeTourPropsSchema,
-				description: "Guided multi-file code walkthrough with highlighted lines and click-to-open at line.",
-				component: noop,
-			}),
-		],
+		),
 	},
 	actions: {
-		add: [
+		add: specs.GENUI_ACTION_SPECS.map((spec) =>
 			defineAction({
-				name: "OpenFile",
-				params: specs.OpenFileActionSchema,
-				description: "Open a workspace file in Pi Roam's File pane at an optional 1-based line.",
+				name: spec.name,
+				params: spec.params,
+				description: spec.description,
 			}),
-			defineAction({
-				name: "OpenChanges",
-				params: specs.OpenChangesActionSchema,
-				description: "Open Pi Roam's Changes pane for the current repository.",
-			}),
-			defineAction({
-				name: "Copy",
-				params: specs.CopyActionSchema,
-				description: "Copy text to the user's clipboard.",
-			}),
-		],
+		),
 	},
 });
 

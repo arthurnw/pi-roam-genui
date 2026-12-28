@@ -137,6 +137,70 @@ export const CopyActionSchema = z.object({
 	text: z.string(),
 });
 
+export const GENUI_ACTION_NAMES = {
+	openFile: "OpenFile",
+	openChanges: "OpenChanges",
+	copy: "Copy",
+} as const;
+
+export const GENUI_ACTION_SPECS = [
+	{
+		name: GENUI_ACTION_NAMES.openFile,
+		params: OpenFileActionSchema,
+		description: "Open a workspace file in Pi Roam's File pane at an optional 1-based line.",
+	},
+	{
+		name: GENUI_ACTION_NAMES.openChanges,
+		params: OpenChangesActionSchema,
+		description: "Open Pi Roam's Changes pane for the current repository.",
+	},
+	{
+		name: GENUI_ACTION_NAMES.copy,
+		params: CopyActionSchema,
+		description: "Copy text to the user's clipboard.",
+	},
+] as const;
+
+export const DEV_COMPONENT_SPECS = [
+	{
+		name: "Diff",
+		props: DiffPropsSchema,
+		description: "Unified code diff with syntax tinting and click-to-open in Pi Files/Changes.",
+	},
+	{
+		name: "Tests",
+		props: TestsPropsSchema,
+		description: "Test run summary with pass/fail filters, failure messages, and clickable file:line links.",
+	},
+	{
+		name: "Acceptance",
+		props: AcceptancePropsSchema,
+		description: "Proof-of-done acceptance criteria list with statuses, notes, and clickable evidence links.",
+	},
+	{
+		name: "Decision",
+		props: DecisionPropsSchema,
+		description: "Interactive weighted criteria comparison matrix with live weight sliders and ranking.",
+	},
+	{
+		name: "GitChanges",
+		props: GitChangesPropsSchema,
+		description: "Changed git files list with status badges, +/- line counts, and click-to-open diffs.",
+	},
+	{
+		name: "Plan",
+		props: PlanPropsSchema,
+		description: "Interactive engineering plan with step statuses, risk badges, and clickable file links.",
+	},
+	{
+		name: "CodeTour",
+		props: CodeTourPropsSchema,
+		description: "Guided multi-file code walkthrough with highlighted lines and click-to-open at line.",
+	},
+] as const;
+
+export type DevComponentName = (typeof DEV_COMPONENT_SPECS)[number]["name"];
+
 export type DiffProps = z.infer<typeof DiffPropsSchema>;
 export type TestCase = z.infer<typeof TestCaseSchema>;
 export type TestsProps = z.infer<typeof TestsPropsSchema>;

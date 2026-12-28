@@ -4,8 +4,8 @@
 import { createParser, mergeStatements } from "@openuidev/lang-core";
 import { MAX_CARD_CHARS } from "../../contract.ts";
 import { OPENUI_SCHEMA } from "../generated/openui-schema.ts";
-import { extractQueryStatements } from "./alert-expr.ts";
 import { LIVE_QUERY_TOOLS } from "./dev-specs.ts";
+import { extractQueryStatements } from "./query-extract.ts";
 
 const ALLOWED_QUERIES = new Set<string>(LIVE_QUERY_TOOLS);
 
@@ -64,6 +64,4 @@ export function validateCardSource(source: string): ValidationResult {
 }
 
 /** Merge partial OpenUI Lang statement updates into an existing card source. */
-export function patchCardSource(existing: string, patch: string): string {
-	return mergeStatements(existing, patch);
-}
+export { mergeStatements as patchCardSource };

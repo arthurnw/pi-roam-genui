@@ -11,7 +11,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DEFAULT_ALERT_INTERVAL_SEC, MIN_ALERT_INTERVAL_SEC, SessionGenui, type StoredCard } from "../../contract.ts";
 import { PinnedCardsPane } from "../../contract.web.ts";
-import { evaluateAlertExpression, extractQueryStatements } from "../openui/alert-expr.ts";
+import { evaluateAlertExpression } from "../openui/alert-expr.ts";
+import { extractQueryStatements } from "../openui/query-extract.ts";
 import { useLiveHostTools } from "./live-tools.ts";
 
 const WATCH_MEMBERS = ["signal", "pinnedCount", "alertCount"] as const;

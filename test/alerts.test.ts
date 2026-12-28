@@ -3,7 +3,8 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { evaluateAlertExpression, extractQueryStatements, validateAlertExpression } from "../src/openui/alert-expr.ts";
+import { evaluateAlertExpression, validateAlertExpression } from "../src/openui/alert-expr.ts";
+import { extractQueryStatements } from "../src/openui/query-extract.ts";
 import { GenuiStore } from "../src/store.ts";
 
 describe("alert-expr", () => {
