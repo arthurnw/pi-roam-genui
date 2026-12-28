@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "anw.genui",
+	"version": "0.1.0",
+	"title": "GenUI",
+	"description": "Direct-DOM OpenUI generative cards inline in transcripts and pinned in a live session pane, with dev-native components (Diff, Tests, Acceptance, Decision, GitChanges, Plan, CodeTour), server-backed state, and live git/file/session data."
+}

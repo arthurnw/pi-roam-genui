@@ -1,0 +1,140 @@
+// Concise, on-demand OpenUI Lang + dev-native component + live Query guide for agents.
+// Keeping the full catalog out of the base prompt saves tokens until the agent actually draws a card.
+
+export const PROMPT_SUMMARY = `## GenUI (anw__genui__tools)
+Use interactive OpenUI cards when structured visuals beat prose (diffs, test/acceptance reports, weighted decisions, live git/session/file dashboards, calculators, charts, forms, code tours).
+- Inline cards appear right in the chat (\`draw\`); pinned cards live in the session's **Pinned Cards** pane (\`pin\` or \`draw({ pin: true })\`) — use pins sparingly for live monitors (e.g. CI, git status, active plan).
+- Call \`guide({ parts: [...] })\` first for component signatures, dev components, and live \`Query()\` syntax.
+- All card state is server-backed across devices; you can update cards in place (\`update\`) and read user edits (\`read\` / \`list\`).
+- Keep short answers in plain text. After calling \`draw\`, don't repeat the card's full content in prose.`;
+
+const BASICS = `### OpenUI Lang basics
+- One \`name = Expression\` per line. First line: \`root = Col([...])\`. Every defined name must be used.
+- Args are positional in the order shown (\`null\` skips optional middle args; omit trailing optionals).
+- \`$x = literal\` declares reactive user state (persisted to server!). Computed values use plain names without \`$\`.
+- Expressions: \`+ - * / % == != > < >= <= && || ! a ? b : c\`, \`list[0]\`, \`row.field\`, \`rows.field\`.
+- Core containers & text (always available):
+  - \`Col([children], gap?, align?)\`, \`Row([children], gap?, align?:start|center|end|stretch, justify?:start|center|end|between, wrap?)\`
+  - \`Card([children], variant?:outline|soft, gap?, padding?)\`, \`Grid([children], columns?, minChildWidth?, gap?)\`, \`Box([children], ...)\`
+  - \`Title(text, size?:sm|md|lg|xl|2xl|3xl, color?)\`, \`Text(text, size?:xs|sm|md|lg, color?, weight?:normal|medium|semibold)\`
+  - \`Caption(text, color?)\`, \`Label(text)\`, \`Badge(text, color?:neutral|info|success|warning|danger|purple|pink, icon?)\`, \`Divider()\`, \`Spacer()\`
+  - \`Button(label, action?, variant?:solid|outline|soft|ghost, color?:primary|danger|success, size?:sm|md|lg, icon?, disabled?, block?)\`
+- Actions:
+  - \`@Set($v, value)\`, \`@Reset($v)\`, \`@ToAssistant("first-person message")\`, \`@OpenUrl(url)\`, \`Action([@Set(...), ...])\`
+  - Pi Roam native actions: \`@OpenFile(path, line?)\`, \`@OpenChanges()\`, \`@Copy(text)\`
+- Core helpers: \`@Each(list, "x", expr)\`, \`@Filter(rows, field, op, val)\`, \`@Sort(rows, field, asc|desc?)\`, \`@GroupBy(rows, key, field?, agg?)\`, \`@Format(n, number|currency|percent|compact?, decimals?)\`, \`@Round(n, decimals?)\`, \`@Sum(list)\`, \`@Count(list)\`, \`@Plural(n, word)\`.`;
+
+const PARTS: Record<string, string> = {
+	// Dev-native components
+	Diff: `Diff(path, patch?, oldText?, newText?, title?)
+  Unified code diff with syntax tinting, +/- counts, and click-to-open in Pi Files/Changes.
+  Provide either \`patch\` (unified diff text) or both \`oldText\` and \`newText\`.`,
+
+	Tests: `Tests(title?, cases, summary?)
+  Test run report with pass/fail/skip filter tabs, failures expanded first, and clickable file:line links.
+  cases: [{ name, status: "pass"|"fail"|"skip", durationMs?, file?, line?, message?, suite? }]`,
+
+	Acceptance: `Acceptance(title?, criteria)
+  Proof-of-done checklist with status badges, notes, and clickable evidence file:line links.
+  criteria: [{ label, status: "pass"|"fail"|"pending"|"blocked", note?, file?, line?, evidence? }]`,
+
+	Decision: `Decision(title?, criteria, options, submitLabel?)
+  Interactive weighted decision matrix. Users drag criterion weights (0-10) to re-rank options live, then click to send their pick.
+  criteria: [{ key, label, weight? }]  (default weight 5)
+  options: [{ id, label, summary?, scores: { [criterionKey]: 1..10 }, pros?, cons?, recommended? }]`,
+
+	GitChanges: `GitChanges(title?, branch?, base?, files?, commits?)
+  Branch/working-tree file changes with A/M/D/R badges, +/- counts, search filter, and click-to-open file or Changes pane.
+  Pair with \`g = Query("git", {}, {branch: "", base: "", files: [], commits: []}, 10)\` to stay live automatically!
+  files: [{ path, status: "added"|"modified"|"deleted"|"renamed"|"copied"|"typechange", added?, removed?, previous? }]`,
+
+	Plan: `Plan(title?, steps, interactive?)
+  Engineering plan / step tracker with progress bar, status icons, risk badges, and clickable file chips.
+  steps: [{ id, title, status: "done"|"active"|"pending"|"blocked"|"skipped", note?, files?: [path], risk?: "low"|"medium"|"high" }]
+  Set \`interactive: true\` to let the user toggle step statuses (persisted to server state).`,
+
+	CodeTour: `CodeTour(title?, steps)
+  Guided multi-file code walkthrough with step list, Prev/Next controls, line-numbered snippet, and "Open at line" link.
+  steps: [{ title, file, startLine?, endLine?, note, code? }]
+  If \`code\` is omitted, the component reads the live file range from Pi Files automatically!`,
+
+	// Live host data queries
+	Query: `### Live Host Data via OpenUI Query()
+Syntax: \`ident = Query(toolName, args, defaults, refreshIntervalSec?)\` (plain identifier, NEVER \`$ident\`).
+Refresh automatically polls every \`refreshIntervalSec\` seconds (recommended 5-30s for pinned monitors; omit for load-once).
+Supported tools (all permission-scoped to this session):
+1. \`Query("git", { scope?: "uncommitted" | "branch" }, { branch: "", base: "", files: [], commits: [] }, 10)\`
+   Returns: \`{ ok, branch, base, root, files: [{ path, status, added, removed, previous? }], commits: [{ id, summary, author }] }\`
+2. \`Query("file", { path: "relative/or/abs/path.json", parse?: "json" | "text" }, { ok: false, text: "", data: null }, 5)\`
+   Reads a workspace or session scratch file via Pi Files. For \`.json\` (or \`parse: "json"\`), \`data\` holds the parsed JSON.
+   Returns: \`{ ok, path, size, text, data, error? }\`
+3. \`Query("session", {}, { model: "", location: "", mainStatus: "idle", subagents: [], totalCost: 0, totalTokens: 0 }, 5)\`
+   Returns live session model, folder, main run status, active subagents (\`[{ name, status, model }]\`), and session spend/tokens.`,
+
+	// General OpenUI components
+	Table: `Table(columns, rows) — columns: ["Col A", "Col B"], rows: [[cell, ...]] (cells may be strings or components like Badge/Text).`,
+	Chart: `Chart(type:"bar"|"line"|"area"|"pie"|"donut"|"scatter", rows, xKey?, [seriesKeys]?, format?:number|percent, stacked?, height?)`,
+	Form: `Form([children]) — groups inputs; a Button with @ToAssistant(...) inside Form includes all field values.`,
+	Slider: `Slider($v, min, max, step?, label?, unit?, marks?)`,
+	SegmentedControl: `SegmentedControl($v, options, block?, onChange?, label?) — 2 to 4 options.`,
+	RadioGroup: `RadioGroup($v, options, label?, variant?:list|pills|cards, rules?) — options: "text" or { value, label, description? }.`,
+	Checkbox: `Checkbox($v, label, lineThrough?, rules?)`,
+	Select: `Select($v, options, label?, placeholder?, rules?)`,
+	Input: `Input($v, label?, type?:text|number, placeholder?, rules?)`,
+	TextArea: `TextArea($v, label?, placeholder?, rows?, rules?)`,
+	DatePicker: `DatePicker($v, label?, min?, max?, rules?)`,
+	Timer: `Timer($seconds, label?)`,
+	List: `List([ListItem(title, description?, iconOrShortText?, [children]?)], marker?:bullet|number|none, timeline?)`,
+	Pressable: `Pressable([children], action, selected?, padding?, background?, radius?)`,
+	Markdown: `Markdown(text)`,
+	Code: `Code(code, language?)`,
+	Math: `Math(tex, inline?) — rendered as native MathML.`,
+	Quote: `Quote(text, cite?)`,
+	Icon: `Icon(name, size?:sm|md|lg|xl, color?) — Lucide icon names.`,
+	Link: `Link(text, url)`,
+	Flashcard: `Flashcard(front, back, hint?)`,
+	Svg: `Svg([shapes], viewBox, label, width?, height?) — Circle, Ellipse, Rect, Line, Path, Polyline, Polygon, SvgText, G.`,
+};
+
+export const ALL_PART_NAMES = Object.keys(PARTS);
+
+export function buildGuide(requestedParts?: readonly string[]): string {
+	if (!requestedParts || requestedParts.length === 0) {
+		const devList = ["Diff", "Tests", "Acceptance", "Decision", "GitChanges", "Plan", "CodeTour", "Query"];
+		const generalList = ALL_PART_NAMES.filter((p) => !devList.includes(p));
+		return [
+			BASICS,
+			"",
+			`### Available parts (pass \`parts: [...]\` to \`guide\` for full signatures)`,
+			`- **Dev-native & live data:** ${devList.join(", ")}`,
+			`- **General OpenUI:** ${generalList.join(", ")}`,
+			"",
+			`### Example (live GitChanges card)`,
+			"```openui",
+			`root = Col([changes])`,
+			`g = Query("git", {scope: "uncommitted"}, {branch: "", base: "", files: [], commits: []}, 10)`,
+			`changes = GitChanges("Working tree", g.branch, g.base, g.files, g.commits)`,
+			"```",
+		].join("\n");
+	}
+
+	const unknown: string[] = [];
+	const sections: string[] = [BASICS, ""];
+	const seen = new Set<string>();
+
+	for (const raw of requestedParts) {
+		const key = Object.keys(PARTS).find((k) => k.toLowerCase() === raw.trim().toLowerCase());
+		if (!key) {
+			unknown.push(raw);
+			continue;
+		}
+		if (seen.has(key)) continue;
+		seen.add(key);
+		sections.push(PARTS[key]!);
+	}
+
+	if (unknown.length > 0) {
+		sections.push("", `Unknown parts: ${unknown.join(", ")}. Available: ${ALL_PART_NAMES.join(", ")}`);
+	}
+	return sections.join("\n");
+}

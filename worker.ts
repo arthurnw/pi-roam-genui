@@ -1,0 +1,319 @@
+// Worker facet for anw.genui: exposes `anw__genui__tools__*` (guide, draw, update, pin, unpin, list, read),
+// validates OpenUI Lang against our extended catalog before emitting inline transcript entries,
+// and injects a compact GenUI prompt summary + pending user-edit notices.
+
+import {
+	agentTool,
+	arr,
+	bool,
+	contribute,
+	defineFacet,
+	type JsonValue,
+	obj,
+	opt,
+	type SessionId,
+	str,
+	unknown,
+} from "@earendil-works/pi-roam/v1";
+import { chord, WorkerRuntime } from "@earendil-works/pi-roam/v1/worker";
+import {
+	againWhen,
+	answered,
+	defineTool,
+	managedPart,
+	switchesTools,
+	thingHarness,
+} from "@earendil-works/pi-roam/v1/worker/harness";
+import { GENUI_SWITCHES, type GenuiSwitch, GenuiToolsKind, SessionGenui } from "./contract.ts";
+import { GenuiCardEntry, genuiPlugin } from "./plugin.ts";
+import { buildGuide, PROMPT_SUMMARY } from "./src/openui/guide.ts";
+import { patchCardSource, validateCardSource } from "./src/openui/validate.ts";
+import type { StoredCard } from "./src/store.ts";
+
+function genuiTools(session: SessionId) {
+	const rpc = async (op: string, args: unknown, context: Parameters<typeof chord>[1]): Promise<unknown> =>
+		await chord(async (ctx) => (await ctx.get(SessionGenui, { session })).rpc({ op, args }, ctx), context);
+
+	return {
+		guide: defineTool({
+			name: agentTool(GenuiToolsKind.name, "guide"),
+			description:
+				"Read OpenUI Lang syntax, dev-native component signatures (Diff, Tests, Acceptance, Decision, GitChanges, Plan, CodeTour), and live Query('git'|'file'|'session') docs. Pass `parts` to fetch specific parts; omit for the index and basics.",
+			parameters: obj({
+				parts: opt(arr(str({ min: 1, max: 64 }))),
+			}),
+			structuredOutputSchema: str(),
+			execute: async ({ parts }) => answered(buildGuide(parts)),
+		}),
+
+		draw: defineTool({
+			name: agentTool(GenuiToolsKind.name, "draw"),
+			description:
+				"Validate and render an interactive OpenUI Lang card inline in the transcript. Optionally set `pin: true` to also pin it in the session's Pinned Cards pane, or provide a stable `id` for later `update` calls.",
+			parameters: obj({
+				card: str({ min: 1, max: 60_000 }),
+				title: opt(str({ max: 200 })),
+				id: opt(str({ min: 1, max: 80 })),
+				pin: opt(bool()),
+				state: opt(unknown()),
+			}),
+			structuredOutputSchema: unknown(),
+			execute: async ({ card, title, id, pin, state }, api, context) => {
+				const check = validateCardSource(card);
+				if (!check.ok) {
+					return answered({
+						ok: false,
+						errors: [...check.errors],
+						hint: "Fix the OpenUI Lang errors above (call anw__genui__tools__guide if needed) and retry draw.",
+					} as JsonValue);
+				}
+
+				const stored = (await rpc(
+					"upsert",
+					{
+						id,
+						conversation: String(api.conversationId),
+						title: title ?? "",
+						source: card,
+						state,
+						pinned: pin === true,
+						inlineShown: true,
+					},
+					context,
+				)) as StoredCard;
+
+				await api.commit(async (tx) => {
+					await tx.appendEntry(GenuiCardEntry, api.conversationId, {
+						data: {
+							cardId: stored.id,
+							title: stored.title,
+							source: stored.source,
+						},
+					});
+				}, context);
+
+				return answered({
+					ok: true,
+					cardId: stored.id,
+					revision: stored.revision,
+					pinned: stored.pinned,
+					queries: [...check.queries],
+					note: "Shown inline in the transcript. Don't repeat its contents in prose.",
+				} as JsonValue);
+			},
+		}),
+
+		update: defineTool({
+			name: agentTool(GenuiToolsKind.name, "update"),
+			description:
+				"Update an existing GenUI card in place by `id` (updates both inline and pinned views live). Supply full `card` source, a partial OpenUI Lang `patch` (merged by statement name), new `state` values, `title`, or `pin`.",
+			parameters: obj({
+				id: str({ min: 1, max: 80 }),
+				card: opt(str({ min: 1, max: 60_000 })),
+				patch: opt(str({ min: 1, max: 60_000 })),
+				title: opt(str({ max: 200 })),
+				state: opt(unknown()),
+				replaceState: opt(bool()),
+				pin: opt(bool()),
+			}),
+			structuredOutputSchema: unknown(),
+			execute: async ({ id, card, patch, title, state, replaceState, pin }, _api, context) => {
+				const existing = (await rpc("get", { id }, context)) as StoredCard | null;
+				if (!existing) {
+					return answered({ ok: false, error: `Card "${id}" not found in this session.` } as JsonValue);
+				}
+
+				let nextSource: string | undefined;
+				if (card !== undefined) {
+					nextSource = card;
+				} else if (patch !== undefined) {
+					nextSource = patchCardSource(existing.source, patch);
+				}
+
+				if (nextSource !== undefined) {
+					const check = validateCardSource(nextSource);
+					if (!check.ok) {
+						return answered({ ok: false, errors: [...check.errors] } as JsonValue);
+					}
+				}
+
+				const updated = (await rpc(
+					"update",
+					{
+						id,
+						title,
+						source: nextSource,
+						state,
+						replaceState,
+						pinned: pin,
+					},
+					context,
+				)) as StoredCard;
+
+				return answered({
+					ok: true,
+					cardId: updated.id,
+					revision: updated.revision,
+					pinned: updated.pinned,
+				} as JsonValue);
+			},
+		}),
+
+		pin: defineTool({
+			name: agentTool(GenuiToolsKind.name, "pin"),
+			description:
+				"Pin an existing card by `id` to the session's Pinned Cards pane, OR pass `card` (OpenUI Lang) to create and pin a live pane card directly without emitting a transcript card.",
+			parameters: obj({
+				id: opt(str({ min: 1, max: 80 })),
+				card: opt(str({ min: 1, max: 60_000 })),
+				title: opt(str({ max: 200 })),
+				state: opt(unknown()),
+			}),
+			structuredOutputSchema: unknown(),
+			execute: async ({ id, card, title, state }, api, context) => {
+				if (card !== undefined) {
+					const check = validateCardSource(card);
+					if (!check.ok) {
+						return answered({ ok: false, errors: [...check.errors] } as JsonValue);
+					}
+					const stored = (await rpc(
+						"upsert",
+						{
+							id,
+							conversation: String(api.conversationId),
+							title: title ?? "",
+							source: card,
+							state,
+							pinned: true,
+							inlineShown: false,
+						},
+						context,
+					)) as StoredCard;
+					return answered({
+						ok: true,
+						cardId: stored.id,
+						revision: stored.revision,
+						pinned: true,
+						queries: [...check.queries],
+					} as JsonValue);
+				}
+
+				if (!id) {
+					return answered({
+						ok: false,
+						error: "Provide either an existing `id` or new `card` source to pin.",
+					} as JsonValue);
+				}
+				const pinned = (await rpc("setPinned", { id, pinned: true, by: "agent" }, context)) as StoredCard;
+				return answered({ ok: true, cardId: pinned.id, revision: pinned.revision, pinned: true } as JsonValue);
+			},
+		}),
+
+		unpin: defineTool({
+			name: agentTool(GenuiToolsKind.name, "unpin"),
+			description: "Remove a card from the session's Pinned Cards pane by `id`.",
+			parameters: obj({
+				id: str({ min: 1, max: 80 }),
+			}),
+			structuredOutputSchema: unknown(),
+			execute: async ({ id }, _api, context) => {
+				const updated = (await rpc("setPinned", { id, pinned: false, by: "agent" }, context)) as StoredCard;
+				return answered({ ok: true, cardId: updated.id, pinned: false } as JsonValue);
+			},
+		}),
+
+		list: defineTool({
+			name: agentTool(GenuiToolsKind.name, "list"),
+			description:
+				"List GenUI cards in this session (inline and pinned) with their ids, titles, revisions, and user-edited state keys.",
+			parameters: obj({
+				pinnedOnly: opt(bool()),
+			}),
+			structuredOutputSchema: unknown(),
+			execute: async ({ pinnedOnly }, _api, context) => {
+				const cards = (await rpc("list", { pinnedOnly: pinnedOnly === true }, context)) as StoredCard[];
+				return answered({
+					cards: cards.map((c) => ({
+						id: c.id,
+						title: c.title,
+						pinned: c.pinned,
+						revision: c.revision,
+						userDirty: c.userDirty,
+						stateKeys: Object.keys(c.state),
+						updatedAt: c.updatedAt,
+					})),
+				} as JsonValue);
+			},
+		}),
+
+		read: defineTool({
+			name: agentTool(GenuiToolsKind.name, "read"),
+			description:
+				"Read a GenUI card's server-backed user state (and optionally its OpenUI source) by `id`, marking user updates as read.",
+			parameters: obj({
+				id: str({ min: 1, max: 80 }),
+				includeSource: opt(bool()),
+			}),
+			structuredOutputSchema: unknown(),
+			execute: async ({ id, includeSource }, _api, context) => {
+				const card = (await rpc("get", { id }, context)) as StoredCard | null;
+				if (!card) {
+					return answered({ ok: false, error: `Card "${id}" not found.` } as JsonValue);
+				}
+				if (card.userDirty) {
+					await rpc("markRead", { id }, context);
+				}
+				return answered({
+					ok: true,
+					id: card.id,
+					title: card.title,
+					pinned: card.pinned,
+					revision: card.revision,
+					state: card.state,
+					...(includeSource ? { source: card.source } : {}),
+					updatedAt: card.updatedAt,
+				} as JsonValue);
+			},
+		}),
+	};
+}
+
+export default defineFacet((host, self) => {
+	switchesTools(self, GenuiToolsKind, {
+		description:
+			"GenUI: direct-DOM OpenUI cards inline in chat and pinned in a live session pane, with dev-native components (Diff, Tests, Acceptance, Decision, GitChanges, Plan, CodeTour), server-backed state, and live git/file/session data.",
+		names: GENUI_SWITCHES,
+		seed: "GenUI",
+	});
+
+	contribute(host, genuiPlugin.id("agent"), (own) => {
+		const session = own.registry(WorkerRuntime).value.session;
+		const allTools = Object.values(genuiTools(session));
+		const remote = own.get(SessionGenui, { session });
+
+		thingHarness(own, GenuiToolsKind, (things) => {
+			const nearest = things.at(-1);
+			if (nearest === undefined || !nearest.ref.granted.has("use")) return {};
+			const disabled = nearest.ref.disabled;
+			if (!disabled) return {};
+			const off = disabled.value;
+			const enabledTools = allTools.filter((tool) => {
+				const verb = tool.name.split("__").at(-1) as GenuiSwitch;
+				return !off.includes(verb);
+			});
+			const canDrawOrPin = !off.includes("draw") || !off.includes("pin");
+			return {
+				tools: enabledTools,
+				...managedPart(off),
+				prompt: [
+					...(canDrawOrPin ? [{ key: "genui-guide", render: () => PROMPT_SUMMARY }] : []),
+					{
+						key: "genui-pending",
+						render: () => (remote.pendingNotice?.value ?? "").trim(),
+					},
+				],
+				again: againWhen([disabled], (now) => (now as readonly string[]).join(",")),
+			};
+		});
+	});
+});

@@ -1,0 +1,41 @@
+{
+	"name": "anw-genui",
+	"version": "0.1.0",
+	"description": "Direct-DOM OpenUI generative cards inline in transcripts and pinned in a live session pane, with dev-native components (Diff, Tests, Acceptance, Decision, GitChanges, Plan, CodeTour), server-backed state, and live git/file/session data.",
+	"keywords": [
+		"pi-roam-plugin"
+	],
+	"license": "MIT",
+	"type": "module",
+	"exports": {
+		"./contract": "./contract.ts",
+		"./web": "./contract.web.ts"
+	},
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.12.0"
+	},
+	"dependencies": {
+		"@openuidev/lang-core": "1.4.3",
+		"lucide-react": "^1.96.0",
+		"zod": "^4.6.5"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.3.5",
+		"@earendil-works/pi-roam": "1.12.0",
+		"@openuidev/intelligent-ui-library": "0.0.8",
+		"@openuidev/react-components": "0.0.9",
+		"@openuidev/react-lang": "1.4.3",
+		"@types/node": "22.19.19",
+		"esbuild": "0.28.2",
+		"typescript": "7.1.1-rc"
+	},
+	"scripts": {
+		"build:openui": "node scripts/build-openui.mjs",
+		"format": "biome check --write .",
+		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
+		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"test/*.test.ts\""
+	}
+}
