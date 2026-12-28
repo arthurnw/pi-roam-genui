@@ -69,7 +69,13 @@ Supported tools (all permission-scoped to this session):
    Reads a workspace or session scratch file via Pi Files. For \`.json\` (or \`parse: "json"\`), \`data\` holds the parsed JSON.
    Returns: \`{ ok, path, size, text, data, error? }\`
 3. \`Query("session", {}, { model: "", location: "", mainStatus: "idle", subagents: [], totalCost: 0, totalTokens: 0 }, 5)\`
-   Returns live session model, folder, main run status, active subagents (\`[{ name, status, model }]\`), and session spend/tokens.`,
+   Returns live session model, folder, main run status, active subagents (\`[{ name, status, model }]\`), and session spend/tokens.
+
+### Pinned Card Alerts (\`alertWhen\`)
+Pass \`alertWhen\`, optional \`alertMessage\`, and \`alertIntervalSec\` (default 15s) to \`pin\`, \`draw({ pin: true })\`, or \`update\`.
+- Expressions run in a safe zero-eval evaluator against the card's \`Query()\` identifiers and \`state\` (e.g. \`ci.data.status == "failed"\`, \`ci.data.failed > 0\`, \`git.files.length >= 10\`, \`ci.text contains "ERROR"\`).
+- Operators: \`== != > >= < <= && || ! contains\`, parentheses, dot/index paths, \`.length\`.
+- Edge-triggered: fires once when false→true (header badge, toast, banner inside pinned card; never wakes the agent), stays quiet after Dismiss until it clears and fires again.`,
 
 	// General OpenUI components
 	Table: `Table(columns, rows) — columns: ["Col A", "Col B"], rows: [[cell, ...]] (cells may be strings or components like Badge/Text).`,

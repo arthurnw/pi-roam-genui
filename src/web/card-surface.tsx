@@ -8,7 +8,7 @@ import { useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
 import { FileLinkingContext, FileLinks } from "@earendil-works/pi-roam/v1/web/files";
 import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { ChangesPaneToken } from "@earendil-works/pi-roam/v1/web/vcs";
-import { Check, Code2, Copy, Pin, PinOff, RefreshCw } from "lucide-react";
+import { Bell, BellRing, Check, Code2, Copy, Pin, PinOff, RefreshCw } from "lucide-react";
 import {
 	Component,
 	type ErrorInfo,
@@ -30,8 +30,9 @@ import {
 	ThemeProvider,
 	useRendererQuery,
 } from "../generated/openui-web.js";
+import { extractQueryStatements } from "../openui/alert-expr.ts";
 import { genuiLibrary } from "../openui/library.tsx";
-import type { StoredCard } from "../store.ts";
+import type { CardAlert, StoredCard } from "../store.ts";
 import { GenuiHostContext, type GenuiHostContextValue } from "./host-context.tsx";
 import { useLiveHostTools } from "./live-tools.ts";
 import { currentColorScheme, GENUI_DARK_THEME, GENUI_LIGHT_THEME, subscribeColorScheme } from "./theme.ts";
@@ -110,10 +111,12 @@ export type CardSurfaceProps = {
 	readonly source: string;
 	readonly revision: number;
 	readonly pinned: boolean;
+	readonly alert?: CardAlert | null;
 	readonly serverState: Record<string, unknown>;
 	readonly surface: "inline" | "pinned";
 	readonly onPersistState: (patch: Record<string, unknown>) => void;
 	readonly onTogglePin: (nextPinned: boolean) => void;
+	readonly onDismissAlert?: () => void;
 };
 
 function CardSurfaceInner(props: CardSurfaceProps) {
@@ -125,10 +128,12 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 		source,
 		revision,
 		pinned,
+		alert,
 		serverState,
 		surface,
 		onPersistState,
 		onTogglePin,
+		onDismissAlert,
 	} = props;
 
 	const { overlap } = useAction();
@@ -294,17 +299,24 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 		}
 	};
 
-	const hasLiveQuery = /\bQuery\s*\(/.test(source);
+	const hasLiveQuery = useMemo(() => extractQueryStatements(source).length > 0, [source]);
+	const alertFiring = Boolean(alert?.active && !alert.acked);
 
 	return (
 		<GenuiHostContext.Provider value={hostValue}>
-			<div className={`anw-genui-card is-${surface}`} data-genui-card={cardId}>
+			<div className={`anw-genui-card is-${surface} ${alertFiring ? "has-alert" : ""}`} data-genui-card={cardId}>
 				<div className="anw-genui-card-chrome">
 					<div className="anw-genui-card-meta">
 						{title ? <span className="anw-genui-card-label">{title}</span> : null}
 						{hasLiveQuery ? (
 							<span className="anw-genui-live-dot" title="Live host data connected">
 								LIVE
+							</span>
+						) : null}
+						{alert && !alertFiring ? (
+							<span className="anw-genui-armed-pill" title={`Alert rule: ${alert.when}`}>
+								<Bell size={10} />
+								<span>{alert.active ? "Dismissed" : "Watching"}</span>
 							</span>
 						) : null}
 					</div>
@@ -337,6 +349,26 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 						) : null}
 					</div>
 				</div>
+
+				{alertFiring && alert ? (
+					<div className="anw-genui-alert-banner" role="alert">
+						<BellRing size={14} />
+						<div className="anw-genui-alert-text">
+							<strong>{alert.message || `Condition met: ${alert.when}`}</strong>
+							{alert.firedAt ? (
+								<span className="anw-genui-alert-time">
+									{" "}
+									· {new Date(alert.firedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+								</span>
+							) : null}
+						</div>
+						{onDismissAlert ? (
+							<button className="anw-genui-alert-dismiss" onClick={onDismissAlert} type="button">
+								Dismiss
+							</button>
+						) : null}
+					</div>
+				) : null}
 
 				{showSource ? (
 					<pre className="anw-genui-source-view">

@@ -1,0 +1,184 @@
+// Background watcher for pinned GenUI card alerts + floating in-app toast portal.
+// Runs while the session is open (even when the Pinned Cards pane is closed), using the viewer's
+// own Pi Roam permissions for Query("git" | "file" | "session"). Never wakes the agent.
+
+import type { SessionId } from "@earendil-works/pi-roam/v1";
+import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
+import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
+import { BellRing, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { SessionGenui } from "../../contract.ts";
+import { PinnedCardsPane } from "../../contract.web.ts";
+import { evaluateAlertExpression, extractQueryStatements } from "../openui/alert-expr.ts";
+import type { StoredCard } from "../store.ts";
+import { useLiveHostTools } from "./live-tools.ts";
+
+const WATCH_MEMBERS = ["signal", "pinnedCount", "alertCount"] as const;
+
+export function PinnedAlertWatcher({
+	session,
+	conversation,
+}: {
+	readonly session: SessionId;
+	readonly conversation: ConversationKey;
+}) {
+	const { overlap } = useAction();
+	const side = useSessionSide();
+	const hold = useHeld(SessionGenui, { session }, WATCH_MEMBERS);
+	const plain = hold.kind === "ready" ? hold.held.plain : undefined;
+	const signal = hold.kind === "ready" ? hold.held.data.signal : null;
+	const { toolProvider } = useLiveHostTools(session, conversation);
+
+	const [pinnedCards, setPinnedCards] = useState<StoredCard[]>([]);
+	const lastCheckedRef = useRef<Map<string, number>>(new Map());
+	const notifiedRef = useRef<Set<string>>(new Set());
+
+	const fetchPinned = useCallback(async () => {
+		if (!plain) return;
+		const res = await overlap((ctx) => plain.rpc({ op: "list", args: { pinnedOnly: true } }, ctx));
+		if (res.kind === "done" && Array.isArray(res.value)) {
+			setPinnedCards(res.value as StoredCard[]);
+		}
+	}, [plain, overlap]);
+
+	useEffect(() => {
+		if (!plain) return;
+		if (signal?.revision !== undefined || signal === null) {
+			void fetchPinned();
+		}
+	}, [plain, signal, fetchPinned]);
+
+	const alertCards = useMemo(() => pinnedCards.filter((c) => Boolean(c.alert?.when)), [pinnedCards]);
+
+	// Poll live data for each pinned card with an alertWhen expression.
+	useEffect(() => {
+		if (!plain || alertCards.length === 0) return;
+		let cancelled = false;
+
+		const evaluateCard = async (card: StoredCard) => {
+			if (!card.alert?.when || cancelled) return;
+			const queries = extractQueryStatements(card.source);
+			const scope: Record<string, unknown> = { state: card.state };
+
+			for (const q of queries) {
+				const fn = toolProvider[q.tool];
+				if (!fn) return;
+				try {
+					const data = await fn(q.args);
+					// Skip reporting on transient fetch failures (leave previous alert state untouched).
+					if (data && typeof data === "object" && (data as { ok?: boolean }).ok === false) {
+						return;
+					}
+					scope[q.ident] = data;
+				} catch {
+					return;
+				}
+			}
+
+			let matched = false;
+			try {
+				matched = evaluateAlertExpression(card.alert.when, scope);
+			} catch {
+				return;
+			}
+
+			if (cancelled || matched === card.alert.active) return;
+			await overlap((ctx) => plain.rpc({ op: "reportAlertState", args: { id: card.id, matched } }, ctx));
+		};
+
+		const tick = () => {
+			const now = Date.now();
+			for (const card of alertCards) {
+				const intervalMs = Math.max(5, card.alert?.intervalSec ?? 15) * 1000;
+				const last = lastCheckedRef.current.get(card.id) ?? 0;
+				if (now - last >= intervalMs) {
+					lastCheckedRef.current.set(card.id, now);
+					void evaluateCard(card);
+				}
+			}
+		};
+
+		// Evaluate promptly on mount/update, then check every 2s against each card's intervalSec.
+		const initialTimer = setTimeout(tick, 800);
+		const pollTimer = setInterval(tick, 2000);
+		return () => {
+			cancelled = true;
+			clearTimeout(initialTimer);
+			clearInterval(pollTimer);
+		};
+	}, [plain, alertCards, toolProvider, overlap]);
+
+	const activeUnacked = useMemo(() => alertCards.filter((c) => c.alert?.active && !c.alert?.acked), [alertCards]);
+
+	// Optional browser desktop notification when tab is backgrounded and permission is already granted.
+	useEffect(() => {
+		if (typeof document === "undefined" || typeof Notification === "undefined") return;
+		if (!document.hidden || Notification.permission !== "granted") return;
+		for (const card of activeUnacked) {
+			const key = `${card.id}:${card.alert?.firedAt ?? ""}`;
+			if (notifiedRef.current.has(key)) continue;
+			notifiedRef.current.add(key);
+			try {
+				const n = new Notification(card.title || `GenUI Alert (${card.id})`, {
+					body: card.alert?.message || `Condition met: ${card.alert?.when}`,
+				});
+				n.onclick = () => {
+					window.focus();
+					side?.open(PinnedCardsPane, undefined);
+					n.close();
+				};
+			} catch {
+				// Ignore desktop notification errors.
+			}
+		}
+	}, [activeUnacked, side]);
+
+	const dismiss = useCallback(
+		(cardId: string) => {
+			if (!plain) return;
+			void overlap((ctx) => plain.rpc({ op: "ackAlert", args: { id: cardId } }, ctx)).then(() => fetchPinned());
+		},
+		[plain, overlap, fetchPinned],
+	);
+
+	if (activeUnacked.length === 0 || typeof document === "undefined") return null;
+
+	return createPortal(
+		<output aria-live="polite" className="anw-genui-toast-stack">
+			{activeUnacked.slice(0, 3).map((card) => (
+				<div className="anw-genui-toast" key={card.id}>
+					<div className="anw-genui-toast-icon">
+						<BellRing size={15} />
+					</div>
+					<div className="anw-genui-toast-body">
+						<div className="anw-genui-toast-title">{card.title || card.id}</div>
+						<div className="anw-genui-toast-msg">
+							{card.alert?.message || `Condition met: ${card.alert?.when}`}
+						</div>
+					</div>
+					<div className="anw-genui-toast-actions">
+						<button
+							className="anw-genui-toast-open"
+							onClick={() => side?.open(PinnedCardsPane, undefined)}
+							type="button"
+						>
+							Open
+						</button>
+						<button
+							aria-label="Dismiss alert"
+							className="anw-genui-toast-close"
+							onClick={() => dismiss(card.id)}
+							title="Dismiss"
+							type="button"
+						>
+							<X size={13} />
+						</button>
+					</div>
+				</div>
+			))}
+		</output>,
+		document.body,
+	);
+}

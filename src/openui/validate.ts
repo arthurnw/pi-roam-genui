@@ -3,6 +3,7 @@
 
 import { createParser, mergeStatements } from "@openuidev/lang-core";
 import { OPENUI_SCHEMA } from "../generated/openui-schema.ts";
+import { extractQueryStatements } from "./alert-expr.ts";
 import { LIVE_QUERY_TOOLS } from "./dev-specs.ts";
 
 const MAX_CARD_CHARS = 60_000;
@@ -21,14 +22,9 @@ export type ValidationResult =
 	| { readonly ok: true; readonly queries: readonly string[] }
 	| { readonly ok: false; readonly errors: readonly string[] };
 
-/** Extract Query("toolName", ...) tool names referenced in an OpenUI Lang program. */
+/** Extract Query("toolName", ...) tool names from real top-level OpenUI Query statements. */
 function extractQueryTools(source: string): string[] {
-	const found: string[] = [];
-	const re = /\bQuery\(\s*["']([^"']+)["']/g;
-	for (const match of source.matchAll(re)) {
-		if (match[1]) found.push(match[1]);
-	}
-	return [...new Set(found)];
+	return [...new Set(extractQueryStatements(source).map((q) => q.tool))];
 }
 
 /** Validate an OpenUI Lang card source before storing or showing it. */

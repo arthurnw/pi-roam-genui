@@ -49,6 +49,7 @@ export const SessionGenui = genuiPlugin.remote("session", {
 	state: {
 		signal: union([GenuiSignal, nul()]),
 		pinnedCount: int(),
+		alertCount: int(),
 		pendingNotice: str(),
 	},
 	methods: {

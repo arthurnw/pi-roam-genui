@@ -51,7 +51,7 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
 		: undefined;
 }
 
-type SessionListener = (signal: GenuiSignal | null, pinnedCount: number, notice: string) => void;
+type SessionListener = (signal: GenuiSignal | null, pinnedCount: number, alertCount: number, notice: string) => void;
 
 export default defineFacet((host, self) => {
 	serveToolSwitches(host, GenuiToolsKind, GENUI_SWITCHES, GenuiSwitches);
@@ -71,6 +71,7 @@ export default defineFacet((host, self) => {
 
 	const notify = (sessionId: string, source: "agent" | "user", card: StoredCard | null) => {
 		const pinnedCount = store.countPinned(sessionId);
+		const alertCount = store.countActiveAlerts(sessionId);
 		const notice = store.formatPendingNotice(sessionId);
 		const signal: GenuiSignal = {
 			revision: card ? card.revision : Date.now() % 1_000_000_000,
@@ -80,7 +81,7 @@ export default defineFacet((host, self) => {
 		};
 		const set = listeners.get(sessionId);
 		if (!set) return;
-		for (const fn of set) fn(signal, pinnedCount, notice);
+		for (const fn of set) fn(signal, pinnedCount, alertCount, notice);
 	};
 
 	self.contribute(SessionRemoved, async (session) => {
@@ -93,11 +94,13 @@ export default defineFacet((host, self) => {
 		({ session }, _principal, _admitted, objSelf) => {
 			const signal = objSelf.writable<GenuiSignal | null>(null);
 			const pinnedCount = objSelf.writable<number>(store.countPinned(session));
+			const alertCount = objSelf.writable<number>(store.countActiveAlerts(session));
 			const pendingNotice = objSelf.writable<string>(store.formatPendingNotice(session));
 
-			const onUpdate: SessionListener = (nextSignal, nextPinnedCount, nextNotice) => {
+			const onUpdate: SessionListener = (nextSignal, nextPinnedCount, nextAlertCount, nextNotice) => {
 				signal.set(nextSignal);
 				pinnedCount.set(nextPinnedCount);
+				alertCount.set(nextAlertCount);
 				pendingNotice.set(nextNotice);
 			};
 
@@ -120,6 +123,7 @@ export default defineFacet((host, self) => {
 			return {
 				signal: objSelf.derive([signal], ([v]) => v),
 				pinnedCount: objSelf.derive([pinnedCount], ([v]) => v),
+				alertCount: objSelf.derive([alertCount], ([v]) => v),
 				pendingNotice: objSelf.derive([pendingNotice], ([v]) => v),
 				rpc: async ({ op, args }) => {
 					const a = asRecord(args) ?? {};
@@ -142,6 +146,9 @@ export default defineFacet((host, self) => {
 								...(asRecord(a.state) ? { state: asRecord(a.state) } : {}),
 								...(typeof a.pinned === "boolean" ? { pinned: a.pinned } : {}),
 								...(typeof a.inlineShown === "boolean" ? { inlineShown: a.inlineShown } : {}),
+								...(typeof a.alertWhen === "string" ? { alertWhen: a.alertWhen } : {}),
+								...(typeof a.alertMessage === "string" ? { alertMessage: a.alertMessage } : {}),
+								...(typeof a.alertIntervalSec === "number" ? { alertIntervalSec: a.alertIntervalSec } : {}),
 							});
 							notify(session, "agent", card);
 							return card;
@@ -157,6 +164,9 @@ export default defineFacet((host, self) => {
 								...(asRecord(a.state) ? { state: asRecord(a.state) } : {}),
 								...(typeof a.replaceState === "boolean" ? { replaceState: a.replaceState } : {}),
 								...(typeof a.pinned === "boolean" ? { pinned: a.pinned } : {}),
+								...(typeof a.alertWhen === "string" ? { alertWhen: a.alertWhen } : {}),
+								...(typeof a.alertMessage === "string" ? { alertMessage: a.alertMessage } : {}),
+								...(typeof a.alertIntervalSec === "number" ? { alertIntervalSec: a.alertIntervalSec } : {}),
 							});
 							if (!card) throw invalid("args", `genui: card "${id}" not found`);
 							notify(session, "agent", card);
@@ -199,6 +209,22 @@ export default defineFacet((host, self) => {
 							}
 							if (!card) throw invalid("args", `genui: card "${id}" not found`);
 							notify(session, a.by === "agent" ? "agent" : "user", card);
+							return card;
+						}
+						case "reportAlertState": {
+							const id = String(a.id ?? "");
+							if (!id) throw invalid("args", "genui: id is required");
+							const res = store.reportAlertState(session, id, a.matched === true);
+							if (!res) return null;
+							if (res.changed) notify(session, "agent", res.card);
+							return res.card;
+						}
+						case "ackAlert": {
+							const id = String(a.id ?? "");
+							if (!id) throw invalid("args", "genui: id is required");
+							const card = store.ackAlert(session, id);
+							if (!card) throw invalid("args", `genui: card "${id}" not found`);
+							notify(session, "user", card);
 							return card;
 						}
 						case "markRead": {

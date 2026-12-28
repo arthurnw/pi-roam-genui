@@ -1,6 +1,6 @@
 // Page facet for anw.genui:
 // - Registers inline transcript entryRenderer for GenuiCardEntry
-// - Registers dedicated PinnedCardsPane side-part + session header/titlebar pin button with live count
+// - Registers dedicated PinnedCardsPane side-part + session header/titlebar pin button with live count & alert watcher
 // - Registers GenuiToolsKind switches page in Settings
 
 import { IconButton } from "@earendil-works/elanor-react";
@@ -26,7 +26,7 @@ import {
 	sidePart,
 	useSessionSide,
 } from "@earendil-works/pi-roam/v1/web/transcript";
-import { Pin } from "lucide-react";
+import { BellRing, Pin } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { GENUI_SWITCHES, GenuiToolsKind, SessionGenui } from "./contract.ts";
 import { PinnedCardsPane } from "./contract.web.ts";
@@ -34,10 +34,11 @@ import "./genui.css";
 import { messages } from "./messages.ts";
 import { GenuiCardEntry, type GenuiCardEntryData, genuiPlugin } from "./plugin.ts";
 import type { StoredCard } from "./src/store.ts";
+import { PinnedAlertWatcher } from "./src/web/alert-watcher.tsx";
 import { CardSurface } from "./src/web/card-surface.tsx";
 
-const SIGNAL_MEMBERS = ["signal", "pinnedCount"] as const;
-const COUNT_MEMBERS = ["pinnedCount"] as const;
+const SIGNAL_MEMBERS = ["signal", "pinnedCount", "alertCount"] as const;
+const HEADER_MEMBERS = ["pinnedCount", "alertCount"] as const;
 
 function PinnedIcon() {
 	return <Pin size={15} />;
@@ -112,10 +113,19 @@ function GenuiTranscriptEntry({ entry, session, conversation }: EntryRendererPro
 		[plain, cardId, initialSource, initialTitle, overlap],
 	);
 
+	const handleDismissAlert = useCallback(() => {
+		if (!plain) return;
+		void overlap((ctx) => plain.rpc({ op: "ackAlert", args: { id: cardId } }, ctx)).then((res) => {
+			if (res.kind === "done" && res.value) setCard(res.value as StoredCard);
+		});
+	}, [plain, cardId, overlap]);
+
 	return (
 		<CardSurface
+			alert={card?.alert ?? null}
 			cardId={cardId}
 			conversation={conversation}
+			onDismissAlert={handleDismissAlert}
 			onPersistState={handlePersistState}
 			onTogglePin={handleTogglePin}
 			pinned={card?.pinned ?? false}
@@ -174,9 +184,16 @@ function PinnedCardsPaneView({ session, conversation }: SidePartProps<undefined>
 						const cardConv = (card.conversation || conversation) as ConversationKey;
 						return (
 							<CardSurface
+								alert={card.alert}
 								cardId={card.id}
 								conversation={cardConv}
 								key={card.id}
+								onDismissAlert={() => {
+									if (!plain) return;
+									void overlap((ctx) => plain.rpc({ op: "ackAlert", args: { id: card.id } }, ctx)).then(() =>
+										fetchPinned(),
+									);
+								}}
 								onPersistState={(patch) => {
 									if (!plain) return;
 									void overlap((ctx) =>
@@ -208,25 +225,45 @@ function PinnedCardsPaneView({ session, conversation }: SidePartProps<undefined>
 	);
 }
 
-function PinnedHeaderButton({ session }: { readonly session: SessionId }) {
+function PinnedHeaderButton({
+	session,
+	conversation,
+}: {
+	readonly session: SessionId;
+	readonly conversation: ConversationKey;
+}) {
 	const { t } = useMessages(messages);
 	const side = useSessionSide();
-	const hold = useHeld(SessionGenui, { session }, COUNT_MEMBERS);
+	const hold = useHeld(SessionGenui, { session }, HEADER_MEMBERS);
 	const pinnedCount = hold.kind === "ready" ? hold.held.data.pinnedCount : 0;
+	const alertCount = hold.kind === "ready" ? hold.held.data.alertCount : 0;
 
 	if (!side) return null;
+	const label =
+		alertCount > 0
+			? `${t("openPane")} (${pinnedCount} pinned, ${alertCount} alert${alertCount === 1 ? "" : "s"})`
+			: pinnedCount > 0
+				? `${t("openPane")} (${pinnedCount})`
+				: t("openPane");
 	return (
-		<button
-			aria-label={t("openPane")}
-			className="anw-genui-header-btn"
-			data-genui-pinned-open=""
-			onClick={() => side.open(PinnedCardsPane, undefined)}
-			title={pinnedCount > 0 ? `${t("openPane")} (${pinnedCount})` : t("openPane")}
-			type="button"
-		>
-			<Pin size={14} />
-			{pinnedCount > 0 ? <span className="anw-genui-header-badge">{pinnedCount}</span> : null}
-		</button>
+		<>
+			<PinnedAlertWatcher conversation={conversation} session={session} />
+			<button
+				aria-label={label}
+				className={`anw-genui-header-btn ${alertCount > 0 ? "has-alert" : ""}`}
+				data-genui-pinned-open=""
+				onClick={() => side.open(PinnedCardsPane, undefined)}
+				title={label}
+				type="button"
+			>
+				{alertCount > 0 ? <BellRing size={14} /> : <Pin size={14} />}
+				{alertCount > 0 ? (
+					<span className="anw-genui-header-badge is-alert">{alertCount}</span>
+				) : pinnedCount > 0 ? (
+					<span className="anw-genui-header-badge">{pinnedCount}</span>
+				) : null}
+			</button>
+		</>
 	);
 }
 

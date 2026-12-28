@@ -967,3 +967,153 @@
 .anw-genui-spin {
 	animation: anw-genui-spin 1s linear infinite;
 }
+
+/* Pinned card alerts: armed pill, card alert banner, header alert badge, floating toast stack */
+.anw-genui-card.has-alert {
+	border-color: var(--semantic-color-focus-ring-negative);
+}
+
+.anw-genui-armed-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	font-size: 10px;
+	font-weight: 600;
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: var(--semantic-color-background-fill-secondary);
+	color: var(--semantic-color-text-secondary);
+}
+
+.anw-genui-alert-banner {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 7px 10px;
+	margin-bottom: 8px;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-fill-secondary-negative);
+	color: var(--semantic-color-text-on-secondary-fill-negative);
+	font-size: 12px;
+}
+
+.anw-genui-alert-text {
+	flex: 1;
+	min-width: 0;
+}
+
+.anw-genui-alert-time {
+	opacity: 0.8;
+	font-weight: 400;
+}
+
+.anw-genui-alert-dismiss {
+	padding: 2px 8px;
+	border: 1px solid currentColor;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: transparent;
+	color: inherit;
+	font-size: 11px;
+	font-weight: 600;
+	cursor: pointer;
+	flex-shrink: 0;
+}
+
+.anw-genui-alert-dismiss:hover {
+	opacity: 0.85;
+}
+
+.anw-genui-header-btn.has-alert {
+	color: var(--semantic-color-text-on-secondary-fill-negative);
+	background: var(--semantic-color-background-fill-secondary-negative);
+}
+
+.anw-genui-header-badge.is-alert {
+	background: var(--semantic-color-focus-ring-negative);
+	color: var(--semantic-color-text-on-primary-fill);
+}
+
+.anw-genui-toast-stack {
+	position: fixed;
+	right: 16px;
+	bottom: 16px;
+	z-index: 9999;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	max-width: 360px;
+}
+
+.anw-genui-toast {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 10px 12px;
+	border: 1px solid var(--semantic-color-focus-ring-negative);
+	border-radius: calc(var(--semantic-dimension-radius-small) * 1.5);
+	background: var(--semantic-color-background-surface);
+	color: var(--semantic-color-text-primary);
+	box-shadow: var(--semantic-shadow-popup);
+	font-family: var(--semantic-typography-ui-primary-font-family);
+	font-size: 12px;
+}
+
+.anw-genui-toast-icon {
+	color: var(--semantic-color-text-on-secondary-fill-negative);
+	padding-top: 2px;
+	flex-shrink: 0;
+}
+
+.anw-genui-toast-body {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.anw-genui-toast-title {
+	font-weight: 600;
+	font-size: 13px;
+}
+
+.anw-genui-toast-msg {
+	color: var(--semantic-color-text-secondary);
+	line-height: 1.4;
+}
+
+.anw-genui-toast-actions {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex-shrink: 0;
+}
+
+.anw-genui-toast-open {
+	padding: 3px 8px;
+	border: none;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-fill-selected);
+	color: var(--semantic-color-text-on-primary-fill);
+	font-size: 11px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.anw-genui-toast-close {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	border: none;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: transparent;
+	color: var(--semantic-color-text-secondary);
+	cursor: pointer;
+}
+
+.anw-genui-toast-close:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
+}
