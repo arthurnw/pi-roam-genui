@@ -9,16 +9,23 @@ import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { BellRing, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { SessionGenui } from "../../contract.ts";
+import { DEFAULT_ALERT_INTERVAL_SEC, MIN_ALERT_INTERVAL_SEC, SessionGenui, type StoredCard } from "../../contract.ts";
 import { PinnedCardsPane } from "../../contract.web.ts";
 import { evaluateAlertExpression, extractQueryStatements } from "../openui/alert-expr.ts";
-import type { StoredCard } from "../store.ts";
 import { useLiveHostTools } from "./live-tools.ts";
 
 const WATCH_MEMBERS = ["signal", "pinnedCount", "alertCount"] as const;
 
-// Ensure at most one active alert watcher & toast portal per session even if both header and titlebar mount.
+// Ensure at most one active alert watcher & toast portal per session even if multiple surfaces mount,
+// with clean handoff if the current owner unmounts.
 const mountedWatchers = new Map<string, symbol>();
+const watcherListeners = new Map<string, Set<() => void>>();
+
+function notifyWatcherChange(session: string): void {
+	const set = watcherListeners.get(session);
+	if (!set) return;
+	for (const fn of set) fn();
+}
 
 export function PinnedAlertWatcher({
 	session,
@@ -33,15 +40,25 @@ export function PinnedAlertWatcher({
 
 	useEffect(() => {
 		const token = tokenRef.current!;
-		if (!mountedWatchers.has(session)) {
-			mountedWatchers.set(session, token);
-			setIsOwner(true);
-		} else {
+		const claim = () => {
+			if (!mountedWatchers.has(session)) {
+				mountedWatchers.set(session, token);
+			}
 			setIsOwner(mountedWatchers.get(session) === token);
+		};
+		let set = watcherListeners.get(session);
+		if (!set) {
+			set = new Set();
+			watcherListeners.set(session, set);
 		}
+		set.add(claim);
+		claim();
 		return () => {
+			set.delete(claim);
+			if (set.size === 0) watcherListeners.delete(session);
 			if (mountedWatchers.get(session) === token) {
 				mountedWatchers.delete(session);
+				notifyWatcherChange(session);
 			}
 		};
 	}, [session]);
@@ -70,9 +87,9 @@ function PinnedAlertWatcherActive({
 
 	const fetchPinned = useCallback(async () => {
 		if (!plain) return;
-		const res = await overlap((ctx) => plain.rpc({ op: "list", args: { pinnedOnly: true } }, ctx));
-		if (res.kind === "done" && Array.isArray(res.value)) {
-			setPinnedCards(res.value as StoredCard[]);
+		const res = await overlap((ctx) => plain.list({ pinnedOnly: true }, ctx));
+		if (res.kind === "done") {
+			setPinnedCards(res.value);
 		}
 	}, [plain, overlap]);
 
@@ -94,19 +111,13 @@ function PinnedAlertWatcherActive({
 			if (!card.alert?.when || cancelled) return false;
 			const queries = extractQueryStatements(card.source);
 			const scope: Record<string, unknown> = { state: card.state };
+			const reportError = (lastError: string) =>
+				overlap((ctx) => plain.reportAlertState({ id: card.id, matched: false, lastError }, ctx));
 
 			for (const q of queries) {
 				const fn = toolProvider[q.tool];
 				if (!fn) {
-					await overlap((ctx) =>
-						plain.rpc(
-							{
-								op: "reportAlertState",
-								args: { id: card.id, matched: false, lastError: `Unknown query tool "${q.tool}"` },
-							},
-							ctx,
-						),
-					);
+					await reportError(`Unknown query tool "${q.tool}"`);
 					return false;
 				}
 				try {
@@ -114,20 +125,12 @@ function PinnedAlertWatcherActive({
 					// Skip reporting matched change on transient fetch failures (leave previous alert state untouched).
 					if (data && typeof data === "object" && (data as { ok?: boolean }).ok === false) {
 						const errMsg = String((data as { error?: unknown }).error ?? `${q.tool} query returned ok: false`);
-						await overlap((ctx) =>
-							plain.rpc(
-								{ op: "reportAlertState", args: { id: card.id, matched: false, lastError: errMsg } },
-								ctx,
-							),
-						);
+						await reportError(errMsg);
 						return false;
 					}
 					scope[q.ident] = data;
 				} catch (err) {
-					const errMsg = err instanceof Error ? err.message : String(err);
-					await overlap((ctx) =>
-						plain.rpc({ op: "reportAlertState", args: { id: card.id, matched: false, lastError: errMsg } }, ctx),
-					);
+					await reportError(err instanceof Error ? err.message : String(err));
 					return false;
 				}
 			}
@@ -136,16 +139,13 @@ function PinnedAlertWatcherActive({
 			try {
 				matched = evaluateAlertExpression(card.alert.when, scope);
 			} catch (err) {
-				const errMsg = err instanceof Error ? err.message : String(err);
-				await overlap((ctx) =>
-					plain.rpc({ op: "reportAlertState", args: { id: card.id, matched: false, lastError: errMsg } }, ctx),
-				);
+				await reportError(err instanceof Error ? err.message : String(err));
 				return true;
 			}
 
 			if (cancelled) return true;
 			if (matched === card.alert.active && !card.alert.lastError) return true;
-			await overlap((ctx) => plain.rpc({ op: "reportAlertState", args: { id: card.id, matched } }, ctx));
+			await overlap((ctx) => plain.reportAlertState({ id: card.id, matched }, ctx));
 			return true;
 		};
 
@@ -154,7 +154,8 @@ function PinnedAlertWatcherActive({
 			const now = Date.now();
 			for (const card of alertCards) {
 				if (inFlight.has(card.id)) continue;
-				const intervalMs = Math.max(5, card.alert?.intervalSec ?? 15) * 1000;
+				const intervalMs =
+					Math.max(MIN_ALERT_INTERVAL_SEC, card.alert?.intervalSec ?? DEFAULT_ALERT_INTERVAL_SEC) * 1000;
 				const last = lastCheckedRef.current.get(card.id) ?? 0;
 				if (now - last >= intervalMs) {
 					inFlight.add(card.id);
@@ -207,7 +208,7 @@ function PinnedAlertWatcherActive({
 	const dismiss = useCallback(
 		(cardId: string) => {
 			if (!plain) return;
-			void overlap((ctx) => plain.rpc({ op: "ackAlert", args: { id: cardId } }, ctx)).then(() => fetchPinned());
+			void overlap((ctx) => plain.ackAlert({ id: cardId }, ctx)).then(() => fetchPinned());
 		},
 		[plain, overlap, fetchPinned],
 	);

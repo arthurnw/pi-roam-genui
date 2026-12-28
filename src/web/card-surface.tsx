@@ -21,6 +21,7 @@ import {
 	useState,
 	useSyncExternalStore,
 } from "react";
+import type { CardAlert } from "../../contract.ts";
 import { PinnedCardsPane } from "../../contract.web.ts";
 import {
 	type ActionEvent,
@@ -32,7 +33,6 @@ import {
 } from "../generated/openui-web.js";
 import { extractQueryStatements } from "../openui/alert-expr.ts";
 import { genuiLibrary } from "../openui/library.tsx";
-import type { CardAlert, StoredCard } from "../store.ts";
 import { GenuiHostContext, type GenuiHostContextValue } from "./host-context.tsx";
 import { useLiveHostTools } from "./live-tools.ts";
 import { currentColorScheme, GENUI_DARK_THEME, GENUI_LIGHT_THEME, subscribeColorScheme } from "./theme.ts";
@@ -419,5 +419,3 @@ export function CardSurface(props: CardSurfaceProps) {
 		</FileLinks>
 	);
 }
-
-export type { StoredCard };

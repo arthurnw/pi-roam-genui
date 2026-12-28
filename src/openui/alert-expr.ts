@@ -1,6 +1,8 @@
 // Safe, zero-eval expression parser & evaluator for pinned card `alertWhen` conditions,
 // plus a statement-level OpenUI Query(...) extractor that ignores strings inside props.
 
+import { MAX_ALERT_EXPR_CHARS } from "../../contract.ts";
+
 export type ExtractedQuery = {
 	readonly ident: string;
 	readonly tool: string;
@@ -424,7 +426,9 @@ function evalNode(node: ExprNode, scope: Record<string, unknown>): unknown {
 export function validateAlertExpression(expr: string): string | null {
 	const trimmed = expr.trim();
 	if (!trimmed) return null;
-	if (trimmed.length > 500) return "alertWhen expression must be at most 500 characters.";
+	if (trimmed.length > MAX_ALERT_EXPR_CHARS) {
+		return `alertWhen expression must be at most ${MAX_ALERT_EXPR_CHARS} characters.`;
+	}
 	try {
 		parseExpression(trimmed);
 		return null;

@@ -25,16 +25,43 @@ import {
 	switchesTools,
 	thingHarness,
 } from "@earendil-works/pi-roam/v1/worker/harness";
-import { GENUI_SWITCHES, type GenuiSwitch, GenuiToolsKind, SessionGenui } from "./contract.ts";
+import {
+	CardState,
+	GENUI_SWITCHES,
+	type GenuiSwitch,
+	GenuiToolsKind,
+	MAX_ALERT_EXPR_CHARS,
+	MAX_ALERT_INTERVAL_SEC,
+	MAX_CARD_CHARS,
+	MIN_ALERT_INTERVAL_SEC,
+	SessionGenui,
+} from "./contract.ts";
 import { GenuiCardEntry, genuiPlugin } from "./plugin.ts";
 import { validateAlertExpression } from "./src/openui/alert-expr.ts";
 import { buildGuide, PROMPT_SUMMARY } from "./src/openui/guide.ts";
 import { patchCardSource, validateCardSource } from "./src/openui/validate.ts";
-import type { StoredCard } from "./src/store.ts";
+
+const ALERT_PARAMS = {
+	alertWhen: opt(str({ max: MAX_ALERT_EXPR_CHARS })),
+	alertMessage: opt(str({ max: 300 })),
+	alertIntervalSec: opt(int({ min: MIN_ALERT_INTERVAL_SEC, max: MAX_ALERT_INTERVAL_SEC })),
+};
+
+function checkAlertWhen(alertWhen: string | undefined) {
+	if (!alertWhen) return null;
+	const err = validateAlertExpression(alertWhen);
+	return err ? answered({ ok: false, errors: [`Invalid alertWhen: ${err}`] } as JsonValue) : null;
+}
+
+type ChordCtx = Parameters<Parameters<typeof chord>[0]>[0];
+type ChordExecContext = Parameters<typeof chord>[1];
 
 function genuiTools(session: SessionId) {
-	const rpc = async (op: string, args: unknown, context: Parameters<typeof chord>[1]): Promise<unknown> =>
-		await chord(async (ctx) => (await ctx.get(SessionGenui, { session })).rpc({ op, args }, ctx), context);
+	const getRemote = (ctx: ChordCtx) => ctx.get(SessionGenui, { session });
+	const withGenui = async <T>(
+		fn: (remote: Awaited<ReturnType<typeof getRemote>>, ctx: ChordCtx) => Promise<T>,
+		context: ChordExecContext,
+	): Promise<T> => await chord(async (ctx) => fn(await getRemote(ctx), ctx), context);
 
 	return {
 		guide: defineTool({
@@ -53,14 +80,12 @@ function genuiTools(session: SessionId) {
 			description:
 				"Validate and render an interactive OpenUI Lang card inline in the transcript. Optionally set `pin: true` to also pin it in the session's Pinned Cards pane, or provide a stable `id` for later `update` calls.",
 			parameters: obj({
-				card: str({ min: 1, max: 60_000 }),
+				card: str({ min: 1, max: MAX_CARD_CHARS }),
 				title: opt(str({ max: 200 })),
 				id: opt(str({ min: 1, max: 80 })),
 				pin: opt(bool()),
-				state: opt(unknown()),
-				alertWhen: opt(str({ max: 500 })),
-				alertMessage: opt(str({ max: 300 })),
-				alertIntervalSec: opt(int({ min: 5, max: 300 })),
+				state: opt(CardState),
+				...ALERT_PARAMS,
 			}),
 			structuredOutputSchema: unknown(),
 			execute: async ({ card, title, id, pin, state, alertWhen, alertMessage, alertIntervalSec }, api, context) => {
@@ -72,27 +97,28 @@ function genuiTools(session: SessionId) {
 						hint: "Fix the OpenUI Lang errors above (call anw__genui__tools__guide if needed) and retry draw.",
 					} as JsonValue);
 				}
-				const alertErr = alertWhen ? validateAlertExpression(alertWhen) : null;
-				if (alertErr) {
-					return answered({ ok: false, errors: [`Invalid alertWhen: ${alertErr}`] } as JsonValue);
-				}
+				const alertErr = checkAlertWhen(alertWhen);
+				if (alertErr) return alertErr;
 
-				const stored = (await rpc(
-					"upsert",
-					{
-						id,
-						conversation: String(api.conversationId),
-						title: title ?? "",
-						source: card,
-						state,
-						pinned: pin === true,
-						inlineShown: true,
-						alertWhen,
-						alertMessage,
-						alertIntervalSec,
-					},
+				const stored = await withGenui(
+					(remote, ctx) =>
+						remote.upsert(
+							{
+								id,
+								conversation: String(api.conversationId),
+								title: title ?? "",
+								source: card,
+								state,
+								pinned: pin === true,
+								inlineShown: true,
+								alertWhen,
+								alertMessage,
+								alertIntervalSec,
+							},
+							ctx,
+						),
 					context,
-				)) as StoredCard;
+				);
 
 				await api.commit(async (tx) => {
 					await tx.appendEntry(GenuiCardEntry, api.conversationId, {
@@ -121,15 +147,13 @@ function genuiTools(session: SessionId) {
 				"Update an existing GenUI card in place by `id` (updates both inline and pinned views live). Supply full `card` source, a partial OpenUI Lang `patch` (merged by statement name), new `state` values, `title`, or `pin`.",
 			parameters: obj({
 				id: str({ min: 1, max: 80 }),
-				card: opt(str({ min: 1, max: 60_000 })),
-				patch: opt(str({ min: 1, max: 60_000 })),
+				card: opt(str({ min: 1, max: MAX_CARD_CHARS })),
+				patch: opt(str({ min: 1, max: MAX_CARD_CHARS })),
 				title: opt(str({ max: 200 })),
-				state: opt(unknown()),
+				state: opt(CardState),
 				replaceState: opt(bool()),
 				pin: opt(bool()),
-				alertWhen: opt(str({ max: 500 })),
-				alertMessage: opt(str({ max: 300 })),
-				alertIntervalSec: opt(int({ min: 5, max: 300 })),
+				...ALERT_PARAMS,
 			}),
 			structuredOutputSchema: unknown(),
 			execute: async (
@@ -137,44 +161,40 @@ function genuiTools(session: SessionId) {
 				_api,
 				context,
 			) => {
-				const existing = (await rpc("get", { id }, context)) as StoredCard | null;
+				const existing = await withGenui((remote, ctx) => remote.get({ id }, ctx), context);
 				if (!existing) {
 					return answered({ ok: false, error: `Card "${id}" not found in this session.` } as JsonValue);
 				}
 
-				let nextSource: string | undefined;
-				if (card !== undefined) {
-					nextSource = card;
-				} else if (patch !== undefined) {
-					nextSource = patchCardSource(existing.source, patch);
-				}
-
+				const nextSource =
+					card !== undefined ? card : patch !== undefined ? patchCardSource(existing.source, patch) : undefined;
 				if (nextSource !== undefined) {
 					const check = validateCardSource(nextSource);
 					if (!check.ok) {
 						return answered({ ok: false, errors: [...check.errors] } as JsonValue);
 					}
 				}
-				const alertErr = alertWhen ? validateAlertExpression(alertWhen) : null;
-				if (alertErr) {
-					return answered({ ok: false, errors: [`Invalid alertWhen: ${alertErr}`] } as JsonValue);
-				}
+				const alertErr = checkAlertWhen(alertWhen);
+				if (alertErr) return alertErr;
 
-				const updated = (await rpc(
-					"update",
-					{
-						id,
-						title,
-						source: nextSource,
-						state,
-						replaceState,
-						pinned: pin,
-						alertWhen,
-						alertMessage,
-						alertIntervalSec,
-					},
+				const updated = await withGenui(
+					(remote, ctx) =>
+						remote.update(
+							{
+								id,
+								title,
+								source: nextSource,
+								state,
+								replaceState,
+								pinned: pin,
+								alertWhen,
+								alertMessage,
+								alertIntervalSec,
+							},
+							ctx,
+						),
 					context,
-				)) as StoredCard;
+				);
 
 				return answered({
 					ok: true,
@@ -192,41 +212,40 @@ function genuiTools(session: SessionId) {
 				'Pin an existing card by `id` to the session\'s Pinned Cards pane, OR pass `card` (OpenUI Lang) to create and pin a live pane card directly without emitting a transcript card. Optionally set `alertWhen` (e.g. `ci.data.status == "failed"`), `alertMessage`, and `alertIntervalSec` to raise a badge + toast when a live condition turns true.',
 			parameters: obj({
 				id: opt(str({ min: 1, max: 80 })),
-				card: opt(str({ min: 1, max: 60_000 })),
+				card: opt(str({ min: 1, max: MAX_CARD_CHARS })),
 				title: opt(str({ max: 200 })),
-				state: opt(unknown()),
-				alertWhen: opt(str({ max: 500 })),
-				alertMessage: opt(str({ max: 300 })),
-				alertIntervalSec: opt(int({ min: 5, max: 300 })),
+				state: opt(CardState),
+				...ALERT_PARAMS,
 			}),
 			structuredOutputSchema: unknown(),
 			execute: async ({ id, card, title, state, alertWhen, alertMessage, alertIntervalSec }, api, context) => {
-				const alertErr = alertWhen ? validateAlertExpression(alertWhen) : null;
-				if (alertErr) {
-					return answered({ ok: false, errors: [`Invalid alertWhen: ${alertErr}`] } as JsonValue);
-				}
+				const alertErr = checkAlertWhen(alertWhen);
+				if (alertErr) return alertErr;
 
 				if (card !== undefined) {
 					const check = validateCardSource(card);
 					if (!check.ok) {
 						return answered({ ok: false, errors: [...check.errors] } as JsonValue);
 					}
-					const stored = (await rpc(
-						"upsert",
-						{
-							id,
-							conversation: String(api.conversationId),
-							title: title ?? "",
-							source: card,
-							state,
-							pinned: true,
-							inlineShown: false,
-							alertWhen,
-							alertMessage,
-							alertIntervalSec,
-						},
+					const stored = await withGenui(
+						(remote, ctx) =>
+							remote.upsert(
+								{
+									id,
+									conversation: String(api.conversationId),
+									title: title ?? "",
+									source: card,
+									state,
+									pinned: true,
+									inlineShown: false,
+									alertWhen,
+									alertMessage,
+									alertIntervalSec,
+								},
+								ctx,
+							),
 						context,
-					)) as StoredCard;
+					);
 					return answered({
 						ok: true,
 						cardId: stored.id,
@@ -243,11 +262,13 @@ function genuiTools(session: SessionId) {
 						error: "Provide either an existing `id` or new `card` source to pin.",
 					} as JsonValue);
 				}
-				const pinned = (
-					alertWhen !== undefined || alertMessage !== undefined || alertIntervalSec !== undefined
-						? await rpc("update", { id, pinned: true, alertWhen, alertMessage, alertIntervalSec }, context)
-						: await rpc("setPinned", { id, pinned: true, by: "agent" }, context)
-				) as StoredCard;
+				const pinned = await withGenui(
+					(remote, ctx) =>
+						alertWhen !== undefined || alertMessage !== undefined || alertIntervalSec !== undefined
+							? remote.update({ id, pinned: true, alertWhen, alertMessage, alertIntervalSec }, ctx)
+							: remote.setPinned({ id, pinned: true, by: "agent" }, ctx),
+					context,
+				);
 				return answered({
 					ok: true,
 					cardId: pinned.id,
@@ -266,7 +287,10 @@ function genuiTools(session: SessionId) {
 			}),
 			structuredOutputSchema: unknown(),
 			execute: async ({ id }, _api, context) => {
-				const updated = (await rpc("setPinned", { id, pinned: false, by: "agent" }, context)) as StoredCard;
+				const updated = await withGenui(
+					(remote, ctx) => remote.setPinned({ id, pinned: false, by: "agent" }, ctx),
+					context,
+				);
 				return answered({ ok: true, cardId: updated.id, pinned: false } as JsonValue);
 			},
 		}),
@@ -280,7 +304,10 @@ function genuiTools(session: SessionId) {
 			}),
 			structuredOutputSchema: unknown(),
 			execute: async ({ pinnedOnly }, _api, context) => {
-				const cards = (await rpc("list", { pinnedOnly: pinnedOnly === true }, context)) as StoredCard[];
+				const cards = await withGenui(
+					(remote, ctx) => remote.list({ pinnedOnly: pinnedOnly === true }, ctx),
+					context,
+				);
 				return answered({
 					cards: cards.map((c) => ({
 						id: c.id,
@@ -289,7 +316,14 @@ function genuiTools(session: SessionId) {
 						revision: c.revision,
 						userDirty: c.userDirty,
 						stateKeys: Object.keys(c.state),
-						alert: c.alert ? { when: c.alert.when, active: c.alert.active, acked: c.alert.acked } : null,
+						alert: c.alert
+							? {
+									when: c.alert.when,
+									active: c.alert.active,
+									acked: c.alert.acked,
+									lastError: c.alert.lastError,
+								}
+							: null,
 						updatedAt: c.updatedAt,
 					})),
 				} as JsonValue);
@@ -306,12 +340,12 @@ function genuiTools(session: SessionId) {
 			}),
 			structuredOutputSchema: unknown(),
 			execute: async ({ id, includeSource }, _api, context) => {
-				const card = (await rpc("get", { id }, context)) as StoredCard | null;
+				const card = await withGenui((remote, ctx) => remote.get({ id }, ctx), context);
 				if (!card) {
 					return answered({ ok: false, error: `Card "${id}" not found.` } as JsonValue);
 				}
 				if (card.userDirty) {
-					await rpc("markRead", { id }, context);
+					await withGenui((remote, ctx) => remote.markRead({ id }, ctx), context);
 				}
 				return answered({
 					ok: true,

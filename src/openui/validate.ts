@@ -2,11 +2,11 @@
 // and the generated schema module (zero React or filesystem dependencies).
 
 import { createParser, mergeStatements } from "@openuidev/lang-core";
+import { MAX_CARD_CHARS } from "../../contract.ts";
 import { OPENUI_SCHEMA } from "../generated/openui-schema.ts";
 import { extractQueryStatements } from "./alert-expr.ts";
 import { LIVE_QUERY_TOOLS } from "./dev-specs.ts";
 
-const MAX_CARD_CHARS = 60_000;
 const ALLOWED_QUERIES = new Set<string>(LIVE_QUERY_TOOLS);
 
 let cachedParser: ReturnType<typeof createParser> | undefined;

@@ -4,33 +4,15 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import {
+	type CardAlert,
+	DEFAULT_ALERT_INTERVAL_SEC,
+	MAX_ALERT_INTERVAL_SEC,
+	MIN_ALERT_INTERVAL_SEC,
+	type StoredCard,
+} from "../contract.ts";
 
-export type CardAlert = {
-	readonly when: string;
-	readonly message: string;
-	readonly intervalSec: number;
-	readonly active: boolean;
-	readonly acked: boolean;
-	readonly firedAt: string | null;
-	readonly lastError: string | null;
-};
-
-export type StoredCard = {
-	readonly id: string;
-	readonly sessionId: string;
-	readonly conversation: string;
-	readonly title: string;
-	readonly source: string;
-	readonly state: Record<string, unknown>;
-	readonly userDirty: boolean;
-	readonly pinned: boolean;
-	readonly pinOrder: number;
-	readonly inlineShown: boolean;
-	readonly alert: CardAlert | null;
-	readonly revision: number;
-	readonly createdAt: string;
-	readonly updatedAt: string;
-};
+export type { CardAlert, StoredCard };
 
 type CardRow = {
 	id: string;
@@ -93,8 +75,33 @@ const EXTRA_COLUMNS: readonly (readonly [name: string, ddl: string])[] = [
 ];
 
 function clampInterval(sec: number | undefined): number {
-	if (typeof sec !== "number" || !Number.isFinite(sec)) return 15;
-	return Math.max(5, Math.min(300, Math.round(sec)));
+	if (typeof sec !== "number" || !Number.isFinite(sec)) return DEFAULT_ALERT_INTERVAL_SEC;
+	return Math.max(MIN_ALERT_INTERVAL_SEC, Math.min(MAX_ALERT_INTERVAL_SEC, Math.round(sec)));
+}
+
+type AlertUpdateInput = {
+	alertWhen?: string;
+	alertMessage?: string;
+	alertIntervalSec?: number;
+};
+
+function resolveAlertUpdate(existing: CardAlert | null, input: AlertUpdateInput) {
+	const when = input.alertWhen !== undefined ? input.alertWhen.trim() : (existing?.when ?? "");
+	const message = input.alertMessage !== undefined ? input.alertMessage.trim() : (existing?.message ?? "");
+	const intervalSec =
+		input.alertIntervalSec !== undefined
+			? clampInterval(input.alertIntervalSec)
+			: (existing?.intervalSec ?? DEFAULT_ALERT_INTERVAL_SEC);
+	const reset = !when || (input.alertWhen !== undefined && when !== (existing?.when ?? ""));
+	return {
+		when,
+		message,
+		intervalSec,
+		active: reset ? 0 : existing?.active ? 1 : 0,
+		acked: reset ? 0 : existing?.acked ? 1 : 0,
+		firedAt: reset ? null : (existing?.firedAt ?? null),
+		lastError: reset ? null : (existing?.lastError ?? null),
+	};
 }
 
 function parseState(raw: string): Record<string, unknown> {
@@ -206,6 +213,64 @@ export class GenuiStore {
 		return `card-${n}`;
 	}
 
+	#applyCardUpdate(
+		existing: StoredCard,
+		input: {
+			title?: string;
+			source?: string;
+			state?: Record<string, unknown>;
+			replaceState?: boolean;
+			pinned?: boolean;
+			inlineShown?: boolean;
+			alertWhen?: string;
+			alertMessage?: string;
+			alertIntervalSec?: number;
+		},
+	): StoredCard {
+		const now = new Date().toISOString();
+		const nextState =
+			input.state === undefined
+				? existing.state
+				: input.replaceState
+					? input.state
+					: { ...existing.state, ...input.state };
+		const nextPinned = input.pinned ?? existing.pinned;
+		const nextPinOrder = nextPinned && !existing.pinned ? this.countPinned(existing.sessionId) : existing.pinOrder;
+		const nextInline = input.inlineShown ?? existing.inlineShown;
+		const alert = resolveAlertUpdate(existing.alert, input);
+
+		this.#db
+			.prepare(
+				`UPDATE genui_cards
+				 SET title = ?, source = ?, state_json = ?, user_dirty = 0,
+				     pinned = ?, pin_order = ?, inline_shown = ?,
+				     alert_when = ?, alert_message = ?, alert_interval_sec = ?,
+				     alert_active = ?, alert_acked = ?, alert_fired_at = ?, alert_last_error = ?,
+				     revision = ?, updated_at = ?
+				 WHERE session_id = ? AND id = ?`,
+			)
+			.run(
+				input.title ?? existing.title,
+				input.source ?? existing.source,
+				JSON.stringify(nextState),
+				nextPinned ? 1 : 0,
+				nextPinOrder,
+				nextInline ? 1 : 0,
+				alert.when,
+				alert.message,
+				alert.intervalSec,
+				alert.active,
+				alert.acked,
+				alert.firedAt,
+				alert.lastError,
+				existing.revision + 1,
+				now,
+				existing.sessionId,
+				existing.id,
+			);
+		return this.getCard(existing.sessionId, existing.id)!;
+	}
+
 	upsertCard(input: {
 		sessionId: string;
 		id?: string;
@@ -219,54 +284,13 @@ export class GenuiStore {
 		alertMessage?: string;
 		alertIntervalSec?: number;
 	}): StoredCard {
-		const now = new Date().toISOString();
 		const id = input.id?.trim() || this.nextCardId(input.sessionId);
 		const existing = this.getCard(input.sessionId, id);
-
 		if (existing) {
-			const nextState = input.state ? { ...existing.state, ...input.state } : existing.state;
-			const nextPinned = input.pinned ?? existing.pinned;
-			const nextInline = input.inlineShown ?? existing.inlineShown;
-			const nextTitle = input.title ?? existing.title;
-			const nextAlertWhen = input.alertWhen !== undefined ? input.alertWhen.trim() : (existing.alert?.when ?? "");
-			const nextAlertMsg =
-				input.alertMessage !== undefined ? input.alertMessage.trim() : (existing.alert?.message ?? "");
-			const nextAlertInt =
-				input.alertIntervalSec !== undefined
-					? clampInterval(input.alertIntervalSec)
-					: (existing.alert?.intervalSec ?? 15);
-			const alertChanged = input.alertWhen !== undefined && nextAlertWhen !== (existing.alert?.when ?? "");
-
-			this.#db
-				.prepare(
-					`UPDATE genui_cards
-					 SET title = ?, source = ?, state_json = ?, user_dirty = 0,
-					     pinned = ?, inline_shown = ?,
-					     alert_when = ?, alert_message = ?, alert_interval_sec = ?,
-					     alert_active = ?, alert_acked = ?, alert_fired_at = ?,
-					     revision = ?, updated_at = ?
-					 WHERE session_id = ? AND id = ?`,
-				)
-				.run(
-					nextTitle,
-					input.source,
-					JSON.stringify(nextState),
-					nextPinned ? 1 : 0,
-					nextInline ? 1 : 0,
-					nextAlertWhen,
-					nextAlertMsg,
-					nextAlertInt,
-					alertChanged || !nextAlertWhen ? 0 : existing.alert?.active ? 1 : 0,
-					alertChanged || !nextAlertWhen ? 0 : existing.alert?.acked ? 1 : 0,
-					alertChanged || !nextAlertWhen ? null : (existing.alert?.firedAt ?? null),
-					existing.revision + 1,
-					now,
-					input.sessionId,
-					id,
-				);
-			return this.getCard(input.sessionId, id)!;
+			return this.#applyCardUpdate(existing, input);
 		}
 
+		const now = new Date().toISOString();
 		const pinned = input.pinned ?? false;
 		const pinOrder = pinned ? this.countPinned(input.sessionId) : 0;
 		const alertWhen = input.alertWhen?.trim() ?? "";
@@ -314,52 +338,7 @@ export class GenuiStore {
 	}): StoredCard | null {
 		const existing = this.getCard(input.sessionId, input.id);
 		if (!existing) return null;
-		const now = new Date().toISOString();
-		const nextState =
-			input.state === undefined
-				? existing.state
-				: input.replaceState
-					? input.state
-					: { ...existing.state, ...input.state };
-		const nextPinned = input.pinned ?? existing.pinned;
-		const nextPinOrder = nextPinned && !existing.pinned ? this.countPinned(input.sessionId) : existing.pinOrder;
-		const nextAlertWhen = input.alertWhen !== undefined ? input.alertWhen.trim() : (existing.alert?.when ?? "");
-		const nextAlertMsg =
-			input.alertMessage !== undefined ? input.alertMessage.trim() : (existing.alert?.message ?? "");
-		const nextAlertInt =
-			input.alertIntervalSec !== undefined
-				? clampInterval(input.alertIntervalSec)
-				: (existing.alert?.intervalSec ?? 15);
-		const alertChanged = input.alertWhen !== undefined && nextAlertWhen !== (existing.alert?.when ?? "");
-
-		this.#db
-			.prepare(
-				`UPDATE genui_cards
-				 SET title = ?, source = ?, state_json = ?, user_dirty = 0,
-				     pinned = ?, pin_order = ?,
-				     alert_when = ?, alert_message = ?, alert_interval_sec = ?,
-				     alert_active = ?, alert_acked = ?, alert_fired_at = ?,
-				     revision = ?, updated_at = ?
-				 WHERE session_id = ? AND id = ?`,
-			)
-			.run(
-				input.title ?? existing.title,
-				input.source ?? existing.source,
-				JSON.stringify(nextState),
-				nextPinned ? 1 : 0,
-				nextPinOrder,
-				nextAlertWhen,
-				nextAlertMsg,
-				nextAlertInt,
-				alertChanged || !nextAlertWhen ? 0 : existing.alert?.active ? 1 : 0,
-				alertChanged || !nextAlertWhen ? 0 : existing.alert?.acked ? 1 : 0,
-				alertChanged || !nextAlertWhen ? null : (existing.alert?.firedAt ?? null),
-				existing.revision + 1,
-				now,
-				input.sessionId,
-				input.id,
-			);
-		return this.getCard(input.sessionId, input.id);
+		return this.#applyCardUpdate(existing, input);
 	}
 
 	setUserState(sessionId: string, id: string, state: Record<string, unknown>): StoredCard | null {

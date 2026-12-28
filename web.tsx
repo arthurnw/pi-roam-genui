@@ -29,12 +29,11 @@ import {
 } from "@earendil-works/pi-roam/v1/web/transcript";
 import { BellRing, Pin } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { GENUI_SWITCHES, GenuiToolsKind, SessionGenui } from "./contract.ts";
+import { GENUI_SWITCHES, GenuiToolsKind, SessionGenui, type StoredCard } from "./contract.ts";
 import { PinnedCardsPane } from "./contract.web.ts";
 import "./genui.css";
 import { messages } from "./messages.ts";
 import { GenuiCardEntry, type GenuiCardEntryData, genuiPlugin } from "./plugin.ts";
-import type { StoredCard } from "./src/store.ts";
 import { PinnedAlertWatcher } from "./src/web/alert-watcher.tsx";
 import { CardSurface } from "./src/web/card-surface.tsx";
 
@@ -57,9 +56,9 @@ function GenuiTranscriptEntry({ entry, session, conversation }: EntryRendererPro
 
 	const fetchCard = useCallback(async () => {
 		if (!plain) return;
-		const res = await overlap((ctx) => plain.rpc({ op: "get", args: { id: cardId } }, ctx));
+		const res = await overlap((ctx) => plain.get({ id: cardId }, ctx));
 		if (res.kind === "done" && res.value) {
-			setCard(res.value as StoredCard);
+			setCard(res.value);
 		}
 	}, [plain, cardId, overlap]);
 
@@ -73,15 +72,12 @@ function GenuiTranscriptEntry({ entry, session, conversation }: EntryRendererPro
 		(patch: Record<string, unknown>) => {
 			if (!plain) return;
 			void overlap((ctx) =>
-				plain.rpc(
+				plain.setUserState(
 					{
-						op: "setUserState",
-						args: {
-							id: cardId,
-							state: patch,
-							fallbackSource: initialSource,
-							fallbackTitle: initialTitle,
-						},
+						id: cardId,
+						state: patch,
+						fallbackSource: initialSource,
+						fallbackTitle: initialTitle,
 					},
 					ctx,
 				),
@@ -94,21 +90,18 @@ function GenuiTranscriptEntry({ entry, session, conversation }: EntryRendererPro
 		(nextPinned: boolean) => {
 			if (!plain) return;
 			void overlap((ctx) =>
-				plain.rpc(
+				plain.setPinned(
 					{
-						op: "setPinned",
-						args: {
-							id: cardId,
-							pinned: nextPinned,
-							by: "user",
-							fallbackSource: initialSource,
-							fallbackTitle: initialTitle,
-						},
+						id: cardId,
+						pinned: nextPinned,
+						by: "user",
+						fallbackSource: initialSource,
+						fallbackTitle: initialTitle,
 					},
 					ctx,
 				),
 			).then((res) => {
-				if (res.kind === "done" && res.value) setCard(res.value as StoredCard);
+				if (res.kind === "done") setCard(res.value);
 			});
 		},
 		[plain, cardId, initialSource, initialTitle, overlap],
@@ -116,27 +109,30 @@ function GenuiTranscriptEntry({ entry, session, conversation }: EntryRendererPro
 
 	const handleDismissAlert = useCallback(() => {
 		if (!plain) return;
-		void overlap((ctx) => plain.rpc({ op: "ackAlert", args: { id: cardId } }, ctx)).then((res) => {
-			if (res.kind === "done" && res.value) setCard(res.value as StoredCard);
+		void overlap((ctx) => plain.ackAlert({ id: cardId }, ctx)).then((res) => {
+			if (res.kind === "done") setCard(res.value);
 		});
 	}, [plain, cardId, overlap]);
 
 	return (
-		<CardSurface
-			alert={card?.alert ?? null}
-			cardId={cardId}
-			conversation={conversation}
-			onDismissAlert={handleDismissAlert}
-			onPersistState={handlePersistState}
-			onTogglePin={handleTogglePin}
-			pinned={card?.pinned ?? false}
-			revision={card?.revision ?? 1}
-			serverState={card?.state ?? {}}
-			session={session}
-			source={card?.source ?? initialSource}
-			surface="inline"
-			title={card?.title ?? initialTitle}
-		/>
+		<>
+			<PinnedAlertWatcher conversation={conversation} session={session} />
+			<CardSurface
+				alert={card?.alert ?? null}
+				cardId={cardId}
+				conversation={conversation}
+				onDismissAlert={handleDismissAlert}
+				onPersistState={handlePersistState}
+				onTogglePin={handleTogglePin}
+				pinned={card?.pinned ?? false}
+				revision={card?.revision ?? 1}
+				serverState={card?.state ?? {}}
+				session={session}
+				source={card?.source ?? initialSource}
+				surface="inline"
+				title={card?.title ?? initialTitle}
+			/>
+		</>
 	);
 }
 
@@ -153,9 +149,9 @@ function PinnedCardsPaneView({ session, conversation }: SidePartProps<undefined>
 
 	const fetchPinned = useCallback(async () => {
 		if (!plain) return;
-		const res = await overlap((ctx) => plain.rpc({ op: "list", args: { pinnedOnly: true } }, ctx));
+		const res = await overlap((ctx) => plain.list({ pinnedOnly: true }, ctx));
 		if (res.kind === "done") {
-			setCards(Array.isArray(res.value) ? (res.value as StoredCard[]) : []);
+			setCards(res.value);
 		}
 		setLoaded(true);
 	}, [plain, overlap]);
@@ -173,6 +169,7 @@ function PinnedCardsPaneView({ session, conversation }: SidePartProps<undefined>
 
 	return (
 		<div className="anw-genui-pane">
+			<PinnedAlertWatcher conversation={conversation} session={session} />
 			{loaded && cards.length === 0 ? (
 				<div className="anw-genui-pane-empty">
 					<Pin size={20} />
@@ -191,23 +188,16 @@ function PinnedCardsPaneView({ session, conversation }: SidePartProps<undefined>
 								key={card.id}
 								onDismissAlert={() => {
 									if (!plain) return;
-									void overlap((ctx) => plain.rpc({ op: "ackAlert", args: { id: card.id } }, ctx)).then(() =>
-										fetchPinned(),
-									);
+									void overlap((ctx) => plain.ackAlert({ id: card.id }, ctx)).then(() => fetchPinned());
 								}}
 								onPersistState={(patch) => {
 									if (!plain) return;
-									void overlap((ctx) =>
-										plain.rpc({ op: "setUserState", args: { id: card.id, state: patch } }, ctx),
-									);
+									void overlap((ctx) => plain.setUserState({ id: card.id, state: patch }, ctx));
 								}}
 								onTogglePin={(nextPinned) => {
 									if (!plain) return;
 									void overlap((ctx) =>
-										plain.rpc(
-											{ op: "setPinned", args: { id: card.id, pinned: nextPinned, by: "user" } },
-											ctx,
-										),
+										plain.setPinned({ id: card.id, pinned: nextPinned, by: "user" }, ctx),
 									).then(() => fetchPinned());
 								}}
 								pinned={card.pinned}
