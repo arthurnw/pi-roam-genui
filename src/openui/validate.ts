@@ -1,11 +1,10 @@
 // Server/worker-side OpenUI Lang validator and statement merger using @openuidev/lang-core
-// and the generated JSON schema (zero React dependencies).
+// and the generated schema module (zero React or filesystem dependencies).
 
-import { readFileSync } from "node:fs";
-import { createParser, type LibraryJSONSchema, mergeStatements } from "@openuidev/lang-core";
+import { createParser, mergeStatements } from "@openuidev/lang-core";
+import { OPENUI_SCHEMA } from "../generated/openui-schema.ts";
 import { LIVE_QUERY_TOOLS } from "./dev-specs.ts";
 
-const SCHEMA_URL = new URL("../generated/openui-schema.json", import.meta.url);
 const MAX_CARD_CHARS = 60_000;
 const ALLOWED_QUERIES = new Set<string>(LIVE_QUERY_TOOLS);
 
@@ -13,9 +12,7 @@ let cachedParser: ReturnType<typeof createParser> | undefined;
 
 function getParser() {
 	if (!cachedParser) {
-		const raw = readFileSync(SCHEMA_URL, "utf8");
-		const schema = JSON.parse(raw) as LibraryJSONSchema;
-		cachedParser = createParser(schema);
+		cachedParser = createParser(OPENUI_SCHEMA);
 	}
 	return cachedParser;
 }
