@@ -13,6 +13,7 @@ import {
 	useAction,
 	useHeld,
 	useMessages,
+	useNarrowViewport,
 	ViewAgendaIcon,
 } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
@@ -219,9 +220,13 @@ function PinnedHeaderButton({
 	readonly conversation: ConversationKey;
 }) {
 	const side = useSessionSide();
+	const narrow = useNarrowViewport();
 	const { pinnedCount, alertCount, label } = usePinnedBadge(session);
 
 	if (!side) return null;
+	if (narrow) {
+		return <PinnedAlertWatcher conversation={conversation} session={session} />;
+	}
 	return (
 		<>
 			<PinnedAlertWatcher conversation={conversation} session={session} />
@@ -246,10 +251,14 @@ function PinnedHeaderButton({
 
 function PinnedTitleBarButton({ where }: ComposerButtonProps) {
 	const side = useSessionSide();
+	const narrow = useNarrowViewport();
 	const { session, conversation } = where;
 	const { pinnedCount, alertCount, label } = usePinnedBadge(session);
 
 	if (!side) return null;
+	if (narrow) {
+		return session && conversation ? <PinnedAlertWatcher conversation={conversation} session={session} /> : null;
+	}
 	return (
 		<>
 			{session && conversation ? <PinnedAlertWatcher conversation={conversation} session={session} /> : null}
