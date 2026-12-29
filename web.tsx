@@ -14,10 +14,12 @@ import {
 	useHeld,
 	useMessages,
 	useNarrowViewport,
+	usePageView,
 	ViewAgendaIcon,
 } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
 import { switchesPage } from "@earendil-works/pi-roam/v1/web/harness";
+import { useDrawnPage } from "@earendil-works/pi-roam/v1/web/kit";
 import {
 	type ComposerButtonProps,
 	composerPart,
@@ -42,6 +44,7 @@ import { usePinnedCards } from "./src/web/use-pinned-cards.ts";
 const SIGNAL_MEMBERS = ["signal", "pinnedCount", "alertCount"] as const;
 const HEADER_MEMBERS = ["pinnedCount", "alertCount"] as const;
 const EMPTY_STATE: Record<string, unknown> = {};
+const CODING_APP = "pi.coding.app";
 
 function usePinnedBadge(session: SessionId | undefined) {
 	const { t } = useMessages(messages);
@@ -277,11 +280,16 @@ function PinnedHeaderButton({
 function PinnedTitleBarButton({ where }: ComposerButtonProps) {
 	const side = useSessionSide();
 	const narrow = useNarrowViewport();
+	const page = useDrawnPage(usePageView());
+	const inCoding = page.kind === "app" && page.app.id === CODING_APP;
 	const { session, conversation } = where;
 	const { pinnedCount, alertCount, label } = usePinnedBadge(session);
 
 	if (!side) return null;
-	if (narrow) {
+	// Only CodingApp lacks a per-session SessionHeader; placed SessionFrames (e.g. Coordinator child threads)
+	// already render PinnedHeaderButton in SessionHeader, and mounting a TitleBarItem there pops open the
+	// desktop top bar and causes a full-page layout shift on enter/exit.
+	if (narrow || !inCoding) {
 		return session && conversation ? <PinnedAlertWatcher conversation={conversation} session={session} /> : null;
 	}
 	return (
