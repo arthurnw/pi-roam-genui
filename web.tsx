@@ -58,7 +58,7 @@ function usePinnedBadge(session: SessionId | undefined) {
 }
 
 function PinnedIcon() {
-	return <Pin size={15} />;
+	return <Pin size={15} strokeWidth={1.75} />;
 }
 
 /** Inline transcript card renderer backed by live SessionGenui state (falls back to entry snapshot). */
@@ -176,7 +176,7 @@ function PinnedCardsPaneView({ session, conversation }: SidePartProps<undefined>
 			<PinnedAlertWatcher conversation={conversation} session={session} />
 			{loaded && cards.length === 0 ? (
 				<div className="anw-genui-pane-empty">
-					<Pin size={20} />
+					<Pin size={20} strokeWidth={1.75} />
 					<div className="anw-genui-pane-empty-title">{t("emptyPinned")}</div>
 					<div className="anw-genui-pane-empty-hint">{t("emptyPinnedHint")}</div>
 				</div>
@@ -252,7 +252,7 @@ function PinnedHeaderButton({
 				title={label}
 				type="button"
 			>
-				{alertCount > 0 ? <BellRing size={14} /> : <Pin size={14} />}
+				{alertCount > 0 ? <BellRing size={14} strokeWidth={1.75} /> : <Pin size={14} strokeWidth={1.75} />}
 				{alertCount > 0 ? (
 					<span className="anw-genui-header-badge is-alert">{alertCount}</span>
 				) : pinnedCount > 0 ? (
@@ -279,7 +279,7 @@ function PinnedTitleBarButton({ where }: ComposerButtonProps) {
 			<TitleBarItem id={genuiPlugin.id("open-pinned")}>
 				<IconButton aria-label={label} onClick={() => side.open(PinnedCardsPane, undefined)} title={label}>
 					<span className="anw-genui-tb-icon">
-						{alertCount > 0 ? <BellRing size={15} /> : <Pin size={15} />}
+						{alertCount > 0 ? <BellRing size={15} strokeWidth={1.75} /> : <Pin size={15} strokeWidth={1.75} />}
 						{alertCount > 0 ? (
 							<span className="anw-genui-tb-dot is-alert">{alertCount}</span>
 						) : pinnedCount > 0 ? (

@@ -50,7 +50,7 @@
 	border-radius: var(--genui-radius-control);
 	background: var(--semantic-color-background-fill-secondary-positive);
 	color: var(--semantic-color-text-on-secondary-fill-positive);
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
 }
 
 .anw-genui-submitted-text {
@@ -83,7 +83,7 @@
 }
 
 .anw-genui-card-label {
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
 	font-weight: 600;
 	color: var(--semantic-color-text-secondary);
 	white-space: nowrap;
@@ -92,7 +92,7 @@
 }
 
 .anw-genui-live-dot {
-	font-size: 10px;
+	font-size: 0.625rem;
 	font-weight: 700;
 	letter-spacing: 0.04em;
 	padding: 2px 7px;
@@ -163,7 +163,7 @@
 	border-radius: var(--genui-radius-control);
 	background: var(--semantic-color-background-fill-secondary);
 	font-family: var(--primitive-font-family-mono);
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
 	line-height: 1.5;
 	overflow-x: auto;
 	white-space: pre-wrap;
@@ -182,7 +182,12 @@
 	border-radius: var(--genui-radius-control);
 	background: var(--semantic-color-background-fill-secondary-negative);
 	color: var(--semantic-color-text-on-secondary-fill-negative);
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
+}
+
+/* Unify Lucide icon stroke weight across GenUI cards, chrome, and toasts to match Scratchpad & svx.look */
+:is(.anw-genui-card, .anw-genui-pane, .anw-genui-header-btn, .anw-genui-tb-icon, .anw-genui-toast) svg.lucide {
+	stroke-width: 1.75;
 }
 
 /* Dedicated Pinned Cards pane */
@@ -196,7 +201,7 @@
 
 .anw-genui-pane-status {
 	padding: 20px;
-	font-size: 13px;
+	font-size: var(--primitive-dimension-font-size-300, 0.8125rem);
 	color: var(--semantic-color-text-secondary);
 }
 
@@ -218,13 +223,13 @@
 }
 
 .anw-genui-pane-empty-title {
-	font-size: 14px;
+	font-size: var(--semantic-typography-ui-primary-font-size, 0.875rem);
 	font-weight: 600;
 	color: var(--semantic-color-text-primary);
 }
 
 .anw-genui-pane-empty-hint {
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
 	max-width: 280px;
 	line-height: 1.5;
 }
@@ -239,7 +244,7 @@
 	border-radius: var(--semantic-dimension-radius-small, 8px);
 	background: transparent;
 	color: var(--semantic-color-text-secondary);
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
 	cursor: pointer;
 	transition:
 		background-color 120ms ease,
@@ -252,7 +257,7 @@
 }
 
 .anw-genui-header-badge {
-	font-size: 10px;
+	font-size: 0.625rem;
 	font-weight: 700;
 	padding: 1px 6px;
 	border-radius: 999px;
@@ -275,7 +280,7 @@
 	height: 14px;
 	padding: 0 3px;
 	border-radius: 999px;
-	font-size: 9px;
+	font-size: 0.5625rem;
 	font-weight: 700;
 	line-height: 14px;
 	text-align: center;
@@ -294,7 +299,7 @@
 	border-radius: var(--genui-radius-control);
 	background: var(--semantic-color-background-canvas);
 	overflow: hidden;
-	font-size: 13px;
+	font-size: var(--primitive-dimension-font-size-300, 0.8125rem);
 }
 
 .anw-genui-card.is-pinned .anw-genui-panel {
@@ -321,7 +326,7 @@
 
 .anw-genui-panel-title {
 	font-weight: 600;
-	font-size: 13px;
+	font-size: var(--primitive-dimension-font-size-300, 0.8125rem);
 	color: var(--semantic-color-text-primary);
 }
 
@@ -333,24 +338,24 @@
 
 .anw-genui-subnote {
 	padding: 8px 12px;
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
 	color: var(--semantic-color-text-secondary);
 	background: color-mix(in srgb, var(--semantic-color-text-primary) 1.5%, transparent);
 }
 
 .anw-genui-muted {
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
 	color: var(--semantic-color-text-secondary);
 }
 
 .anw-genui-mono {
 	font-family: var(--primitive-font-family-mono);
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
 }
 
 .anw-genui-empty {
 	padding: 18px 14px;
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
 	color: var(--semantic-color-text-secondary);
 	text-align: center;
 }
@@ -364,7 +369,7 @@
 	border-radius: var(--genui-radius-control);
 	background: var(--semantic-color-background-canvas);
 	color: var(--semantic-color-text-primary);
-	font-size: 11px;
+	font-size: 0.6875rem;
 	cursor: pointer;
 	transition:
 		background-color 120ms ease,
@@ -391,7 +396,7 @@
 	background: var(--semantic-color-background-fill-secondary);
 	color: var(--semantic-color-text-link);
 	font-family: var(--primitive-font-family-mono);
-	font-size: 11px;
+	font-size: 0.6875rem;
 	cursor: pointer;
 	max-width: 100%;
 	overflow: hidden;
@@ -419,7 +424,7 @@
 	align-items: center;
 	padding: 2px 8px;
 	border-radius: 999px;
-	font-size: 11px;
+	font-size: 0.6875rem;
 	font-weight: 600;
 	background: var(--semantic-color-background-fill-secondary);
 	color: var(--semantic-color-text-secondary);
@@ -468,7 +473,7 @@
 	border-radius: 999px;
 	background: transparent;
 	color: var(--semantic-color-text-secondary);
-	font-size: 11px;
+	font-size: 0.6875rem;
 	text-transform: capitalize;
 	cursor: pointer;
 	transition:
@@ -492,7 +497,7 @@
 	display: inline-flex;
 	gap: 6px;
 	font-family: var(--primitive-font-family-mono);
-	font-size: 11px;
+	font-size: 0.6875rem;
 	font-weight: 600;
 }
 
@@ -522,7 +527,7 @@
 	width: 100%;
 	border-collapse: collapse;
 	font-family: var(--primitive-font-family-mono);
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
 	line-height: 1.5;
 }
 
@@ -564,7 +569,7 @@
 
 .anw-genui-diff-row.is-meta {
 	color: var(--semantic-color-text-secondary);
-	font-size: 11px;
+	font-size: 0.6875rem;
 }
 
 /* Progress / ratio bars */
@@ -674,7 +679,7 @@
 	background: transparent;
 	padding: 0;
 	color: var(--semantic-color-text-primary);
-	font-size: 13px;
+	font-size: var(--primitive-dimension-font-size-300, 0.8125rem);
 	cursor: pointer;
 	min-width: 0;
 }
@@ -688,7 +693,7 @@
 
 .anw-genui-duration {
 	font-family: var(--primitive-font-family-mono);
-	font-size: 11px;
+	font-size: 0.6875rem;
 	color: var(--semantic-color-text-secondary);
 }
 
@@ -699,7 +704,7 @@
 	background: var(--semantic-color-background-fill-secondary-negative);
 	color: var(--semantic-color-text-on-secondary-fill-negative);
 	font-family: var(--primitive-font-family-mono);
-	font-size: 11px;
+	font-size: 0.6875rem;
 	line-height: 1.45;
 	white-space: pre-wrap;
 	overflow-x: auto;
@@ -743,7 +748,7 @@
 }
 
 .anw-genui-evidence-text {
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
 	color: var(--semantic-color-text-secondary);
 }
 
@@ -762,7 +767,7 @@
 	display: flex;
 	flex-direction: column;
 	gap: 5px;
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
 }
 
 .anw-genui-weight-head {
@@ -815,20 +820,20 @@
 
 .anw-genui-rank {
 	font-family: var(--primitive-font-family-mono);
-	font-size: 11px;
+	font-size: 0.6875rem;
 	font-weight: 700;
 	color: var(--semantic-color-text-secondary);
 }
 
 .anw-genui-decision-name {
 	font-weight: 600;
-	font-size: 14px;
+	font-size: var(--semantic-typography-ui-primary-font-size, 0.875rem);
 }
 
 .anw-genui-decision-score {
 	font-family: var(--primitive-font-family-mono);
 	font-weight: 700;
-	font-size: 13px;
+	font-size: var(--primitive-dimension-font-size-300, 0.8125rem);
 }
 
 .anw-genui-score-bars {
@@ -842,7 +847,7 @@
 	grid-template-columns: 110px 1fr 24px;
 	align-items: center;
 	gap: 10px;
-	font-size: 11px;
+	font-size: 0.6875rem;
 }
 
 .anw-genui-score-bar-label {
@@ -873,7 +878,7 @@
 
 .anw-genui-pro-tag,
 .anw-genui-con-tag {
-	font-size: 11px;
+	font-size: 0.6875rem;
 	padding: 2px 7px;
 	border-radius: 6px;
 }
@@ -899,7 +904,7 @@
 	border-radius: var(--genui-radius-control);
 	background: var(--semantic-color-background-canvas);
 	color: var(--semantic-color-text-primary);
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
 	font-weight: 500;
 	cursor: pointer;
 	transition:
@@ -954,7 +959,7 @@
 	border: none;
 	background: transparent;
 	color: var(--semantic-color-text-primary);
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
 	outline: none;
 }
 
@@ -985,7 +990,7 @@
 	justify-content: center;
 	border-radius: 5px;
 	font-family: var(--primitive-font-family-mono);
-	font-size: 11px;
+	font-size: 0.6875rem;
 	font-weight: 700;
 	flex-shrink: 0;
 }
@@ -1014,7 +1019,7 @@
 	flex: 1;
 	min-width: 0;
 	font-family: var(--primitive-font-family-mono);
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -1024,7 +1029,7 @@
 	display: flex;
 	align-items: center;
 	gap: 10px;
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
 }
 
 .anw-genui-commit-sha {
@@ -1058,7 +1063,7 @@
 	border-radius: var(--genui-radius-control);
 	background: transparent;
 	color: var(--semantic-color-text-secondary);
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
 	white-space: nowrap;
 	cursor: pointer;
 	transition:
@@ -1081,7 +1086,7 @@
 
 .anw-genui-tour-idx {
 	font-family: var(--primitive-font-family-mono);
-	font-size: 10px;
+	font-size: 0.625rem;
 	opacity: 0.8;
 }
 
@@ -1101,7 +1106,7 @@
 }
 
 .anw-genui-tour-note {
-	font-size: 13px;
+	font-size: var(--primitive-dimension-font-size-300, 0.8125rem);
 	line-height: 1.55;
 	color: var(--semantic-color-text-primary);
 	white-space: pre-wrap;
@@ -1133,7 +1138,7 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
-	font-size: 10px;
+	font-size: 0.625rem;
 	font-weight: 600;
 	padding: 2px 7px;
 	border: none;
@@ -1167,7 +1172,7 @@
 	border: 1px solid var(--genui-hairline-soft);
 	border-radius: var(--genui-radius-control);
 	background: var(--semantic-color-background-fill-secondary);
-	font-size: 11px;
+	font-size: 0.6875rem;
 }
 
 .anw-genui-alert-info.is-error {
@@ -1185,7 +1190,7 @@
 
 .anw-genui-alert-info-rule code {
 	font-family: var(--primitive-font-family-mono);
-	font-size: 11px;
+	font-size: 0.6875rem;
 }
 
 .anw-genui-alert-info-err {
@@ -1202,7 +1207,7 @@
 	border-radius: var(--genui-radius-control);
 	background: var(--semantic-color-background-fill-secondary-negative);
 	color: var(--semantic-color-text-on-secondary-fill-negative);
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
 }
 
 .anw-genui-alert-text {
@@ -1221,7 +1226,7 @@
 	border-radius: var(--genui-radius-control);
 	background: transparent;
 	color: inherit;
-	font-size: 11px;
+	font-size: 0.6875rem;
 	font-weight: 600;
 	cursor: pointer;
 	flex-shrink: 0;
@@ -1264,7 +1269,7 @@
 	color: var(--semantic-color-text-primary);
 	box-shadow: var(--semantic-shadow-popup);
 	font-family: var(--semantic-typography-ui-primary-font-family);
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
 }
 
 .anw-genui-toast-icon {
@@ -1283,7 +1288,7 @@
 
 .anw-genui-toast-title {
 	font-weight: 600;
-	font-size: 13px;
+	font-size: var(--primitive-dimension-font-size-300, 0.8125rem);
 }
 
 .anw-genui-toast-msg {
@@ -1304,7 +1309,7 @@
 	border-radius: var(--semantic-dimension-radius-small, 8px);
 	background: var(--semantic-color-background-fill-primary, var(--semantic-color-background-fill-selected));
 	color: var(--semantic-color-text-on-primary-fill);
-	font-size: 11px;
+	font-size: 0.6875rem;
 	font-weight: 600;
 	cursor: pointer;
 }
