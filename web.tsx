@@ -131,6 +131,13 @@ function GenuiTranscriptEntry({ entry, session, conversation }: EntryRendererPro
 		});
 	}, [plain, cardId, overlap]);
 
+	const handleClearAlert = useCallback(() => {
+		if (!plain) return;
+		void overlap((ctx) => plain.update({ id: cardId, alertWhen: "" }, ctx)).then((res) => {
+			if (res.kind === "done") setCard(res.value);
+		});
+	}, [plain, cardId, overlap]);
+
 	return (
 		<>
 			<PinnedAlertWatcher conversation={conversation} session={session} />
@@ -138,6 +145,7 @@ function GenuiTranscriptEntry({ entry, session, conversation }: EntryRendererPro
 				alert={card?.alert ?? null}
 				cardId={cardId}
 				conversation={conversation}
+				onClearAlert={handleClearAlert}
 				onDismissAlert={handleDismissAlert}
 				onPersistState={handlePersistState}
 				onTogglePin={handleTogglePin}
@@ -182,6 +190,12 @@ function PinnedCardsPaneView({ session, conversation }: SidePartProps<undefined>
 								cardId={card.id}
 								conversation={cardConv}
 								key={card.id}
+								onClearAlert={() => {
+									if (!plain) return;
+									void overlap((ctx) => plain.update({ id: card.id, alertWhen: "" }, ctx)).then(() =>
+										fetchPinned(),
+									);
+								}}
 								onDismissAlert={() => {
 									if (!plain) return;
 									void overlap((ctx) => plain.ackAlert({ id: card.id }, ctx)).then(() => fetchPinned());

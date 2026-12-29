@@ -8,7 +8,7 @@ import { useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
 import { FileLinkingContext, FileLinks } from "@earendil-works/pi-roam/v1/web/files";
 import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { ChangesPaneToken } from "@earendil-works/pi-roam/v1/web/vcs";
-import { Bell, BellRing, Check, Code2, Copy, Pin, PinOff, RefreshCw } from "lucide-react";
+import { AlertTriangle, Bell, BellOff, BellRing, Check, Code2, Copy, Pin, PinOff, RefreshCw } from "lucide-react";
 import {
 	Component,
 	type ErrorInfo,
@@ -88,20 +88,38 @@ function safeWebUrl(raw: unknown): string | undefined {
 	}
 }
 
-function QueryRefreshButton() {
+/** Deterministic shallow/deep equality check for persisted card state objects so self-echoes don't remount Renderer. */
+function statesEqual(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+	const aKeys = Object.keys(a).sort();
+	const bKeys = Object.keys(b).sort();
+	if (aKeys.length !== bKeys.length) return false;
+	for (let i = 0; i < aKeys.length; i++) {
+		const k = aKeys[i]!;
+		if (k !== bKeys[i]) return false;
+		if (a[k] === b[k]) continue;
+		try {
+			if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) return false;
+		} catch {
+			return false;
+		}
+	}
+	return true;
+}
+
+type QueryControl = {
+	readonly isLoading: boolean;
+	readonly refresh: (() => void) | undefined;
+};
+
+/** Bridges OpenUI's useRendererQuery() state up to the card chrome toolbar so Refresh sits in normal flex layout. */
+function QueryControlBridge({ onChange }: { readonly onChange: (control: QueryControl) => void }) {
 	const query = useRendererQuery();
-	if (!query.refresh) return null;
-	return (
-		<button
-			className="anw-genui-toolbar-btn"
-			disabled={query.isLoading}
-			onClick={() => query.refresh?.()}
-			title="Refresh live data"
-			type="button"
-		>
-			<RefreshCw className={query.isLoading ? "anw-genui-spin" : ""} size={13} />
-		</button>
-	);
+	const isLoading = query.isLoading;
+	const refresh = query.refresh;
+	useEffect(() => {
+		onChange({ isLoading, refresh });
+	}, [isLoading, refresh, onChange]);
+	return null;
 }
 
 export type CardSurfaceProps = {
@@ -118,6 +136,7 @@ export type CardSurfaceProps = {
 	readonly onPersistState: (patch: Record<string, unknown>) => void;
 	readonly onTogglePin: (nextPinned: boolean) => void;
 	readonly onDismissAlert?: () => void;
+	readonly onClearAlert?: () => void;
 };
 
 function CardSurfaceInner(props: CardSurfaceProps) {
@@ -127,7 +146,6 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 		cardId,
 		title,
 		source,
-		revision,
 		pinned,
 		alert,
 		serverState,
@@ -135,6 +153,7 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 		onPersistState,
 		onTogglePin,
 		onDismissAlert,
+		onClearAlert,
 	} = props;
 
 	const { overlap } = useAction();
@@ -145,21 +164,34 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 	const convHold = useHeld(AgentConversation, { session, conversation }, NO_MEMBERS);
 
 	const [showSource, setShowSource] = useState(false);
+	const [showAlertInfo, setShowAlertInfo] = useState(false);
 	const [copied, setCopied] = useState(false);
 	const [renderErrors, setRenderErrors] = useState<OpenUIError[]>([]);
+	const [queryControl, setQueryControl] = useState<QueryControl>({ isLoading: false, refresh: undefined });
 	const [localState, setLocalState] = useState<Record<string, unknown>>(serverState);
+	const [hydrateEpoch, setHydrateEpoch] = useState(0);
 
-	// Keep local state in sync when server pushes a newer revision.
-	useEffect(() => {
-		if (revision >= 0) setLocalState(serverState);
-	}, [serverState, revision]);
-
+	const localStateRef = useRef<Record<string, unknown>>(serverState);
 	const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const pendingPatchRef = useRef<Record<string, unknown>>({});
 
+	// Only hydrate (and remount Renderer) when serverState actually differs from our current local state
+	// (e.g., initial load from SQLite, agent `update({ state })`, or an edit from another device/tab).
+	// Self-echoed saves from schedulePersist match localStateRef and never cause remount flicker.
+	useEffect(() => {
+		if (debounceRef.current !== null) return;
+		if (statesEqual(serverState, localStateRef.current)) return;
+		localStateRef.current = serverState;
+		setLocalState(serverState);
+		setHydrateEpoch((n) => n + 1);
+	}, [serverState]);
+
 	const schedulePersist = useCallback(
 		(patch: Record<string, unknown>) => {
-			setLocalState((prev) => ({ ...prev, ...patch }));
+			const next = { ...localStateRef.current, ...patch };
+			if (statesEqual(next, localStateRef.current)) return;
+			localStateRef.current = next;
+			setLocalState(next);
 			pendingPatchRef.current = { ...pendingPatchRef.current, ...patch };
 			if (debounceRef.current) clearTimeout(debounceRef.current);
 			debounceRef.current = setTimeout(() => {
@@ -291,6 +323,7 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 
 	const hasLiveQuery = useMemo(() => extractQueryStatements(source).length > 0, [source]);
 	const alertFiring = Boolean(alert?.active && !alert.acked);
+	const alertHasError = Boolean(alert?.lastError);
 
 	return (
 		<GenuiHostContext.Provider value={hostValue}>
@@ -304,13 +337,29 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 							</span>
 						) : null}
 						{alert && !alertFiring ? (
-							<span className="anw-genui-armed-pill" title={`Alert rule: ${alert.when}`}>
-								<Bell size={10} />
-								<span>{alert.active ? "Dismissed" : "Watching"}</span>
-							</span>
+							<button
+								className={`anw-genui-armed-pill ${alertHasError ? "is-error" : ""}`}
+								onClick={() => setShowAlertInfo((v) => !v)}
+								title={alertHasError ? `Alert check error: ${alert.lastError}` : `Alert rule: ${alert.when}`}
+								type="button"
+							>
+								{alertHasError ? <AlertTriangle size={10} /> : <Bell size={10} />}
+								<span>{alertHasError ? "Alert error" : alert.active ? "Dismissed" : "Watching"}</span>
+							</button>
 						) : null}
 					</div>
 					<div className="anw-genui-card-tools">
+						{!showSource && queryControl.refresh ? (
+							<button
+								className="anw-genui-toolbar-btn"
+								disabled={queryControl.isLoading}
+								onClick={() => queryControl.refresh?.()}
+								title="Refresh live data"
+								type="button"
+							>
+								<RefreshCw className={queryControl.isLoading ? "anw-genui-spin" : ""} size={13} />
+							</button>
+						) : null}
 						<button
 							className={`anw-genui-toolbar-btn ${pinned ? "is-pinned" : ""}`}
 							onClick={handlePinClick}
@@ -339,6 +388,34 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 						) : null}
 					</div>
 				</div>
+
+				{alert && (showAlertInfo || alertHasError) ? (
+					<div className={`anw-genui-alert-info ${alertHasError ? "is-error" : ""}`}>
+						<div className="anw-genui-alert-info-body">
+							<div className="anw-genui-alert-info-rule">
+								<span className="anw-genui-muted">Rule:</span> <code>{alert.when}</code>{" "}
+								<span className="anw-genui-muted">(every {alert.intervalSec}s)</span>
+							</div>
+							{alert.lastError ? (
+								<div className="anw-genui-alert-info-err">Check failed: {alert.lastError}</div>
+							) : null}
+						</div>
+						{onClearAlert ? (
+							<button
+								className="anw-genui-mini-btn"
+								onClick={() => {
+									setShowAlertInfo(false);
+									onClearAlert();
+								}}
+								title="Remove alert rule from this card"
+								type="button"
+							>
+								<BellOff size={11} />
+								<span>Remove alert</span>
+							</button>
+						) : null}
+					</div>
+				) : null}
 
 				{alertFiring && alert ? (
 					<div className="anw-genui-alert-banner" role="alert">
@@ -370,7 +447,7 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 							<div className="anw-genui-renderer-body">
 								<Renderer
 									initialState={localState}
-									key={`${cardId}:${revision}`}
+									key={`${cardId}:${hydrateEpoch}`}
 									library={genuiLibrary}
 									onAction={handleAction}
 									onError={setRenderErrors}
@@ -378,9 +455,7 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 									response={source}
 									toolProvider={toolProvider}
 								>
-									<div className="anw-genui-query-bar">
-										<QueryRefreshButton />
-									</div>
+									<QueryControlBridge onChange={setQueryControl} />
 									<Renderer.Content />
 								</Renderer>
 							</div>

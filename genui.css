@@ -86,14 +86,6 @@
 	position: relative;
 }
 
-.anw-genui-query-bar {
-	position: absolute;
-	top: -30px;
-	right: 58px;
-	display: flex;
-	align-items: center;
-}
-
 .anw-genui-source-view {
 	margin: 4px 0 0;
 	padding: 10px;
@@ -985,9 +977,58 @@
 	font-size: 10px;
 	font-weight: 600;
 	padding: 1px 6px;
+	border: none;
 	border-radius: 999px;
 	background: var(--semantic-color-background-fill-secondary);
 	color: var(--semantic-color-text-secondary);
+	cursor: pointer;
+}
+
+.anw-genui-armed-pill:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
+}
+
+.anw-genui-armed-pill.is-error {
+	background: var(--semantic-color-background-fill-secondary-warning);
+	color: var(--semantic-color-text-on-secondary-fill-warning);
+}
+
+.anw-genui-alert-info {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 6px 8px;
+	margin-bottom: 8px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-fill-secondary);
+	font-size: 11px;
+}
+
+.anw-genui-alert-info.is-error {
+	border-color: var(--semantic-color-background-fill-secondary-warning);
+	background: color-mix(in srgb, var(--semantic-color-background-fill-secondary-warning) 45%, transparent);
+}
+
+.anw-genui-alert-info-body {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.anw-genui-alert-info-rule code {
+	font-family: var(--primitive-font-family-mono);
+	font-size: 11px;
+}
+
+.anw-genui-alert-info-err {
+	color: var(--semantic-color-text-on-secondary-fill-warning);
+	font-weight: 500;
 }
 
 .anw-genui-alert-banner {
@@ -1121,4 +1162,35 @@
 .anw-genui-toast-close:hover {
 	background: var(--semantic-color-background-fill-ghost-neutral-hover);
 	color: var(--semantic-color-text-primary);
+}
+
+/* Mobile / narrow viewport responsiveness */
+@media (max-width: 640px) {
+	.anw-genui-card {
+		padding: 8px 10px 10px;
+	}
+
+	.anw-genui-panel-header {
+		padding: 7px 8px;
+		gap: 6px;
+	}
+
+	.anw-genui-weights-grid {
+		grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+		gap: 8px;
+		padding: 8px;
+	}
+
+	.anw-genui-score-bar-row {
+		grid-template-columns: 82px 1fr 22px;
+		gap: 6px;
+	}
+
+	.anw-genui-toast-stack {
+		top: 56px;
+		bottom: auto;
+		left: 10px;
+		right: 10px;
+		max-width: none;
+	}
 }

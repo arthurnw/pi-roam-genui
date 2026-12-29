@@ -101,6 +101,18 @@ describe("GenuiStore edge-triggered alerts", () => {
 			const refired = store.reportAlertState("s1", "ci-watch", true);
 			assert.equal(refired?.changed, true);
 			assert.equal(store.countActiveAlerts("s1"), 1);
+
+			// Transient error preserves active alert state and records lastError
+			const errored = store.reportAlertState("s1", "ci-watch", false, "File not found");
+			assert.equal(errored?.changed, false);
+			assert.equal(errored?.card.alert?.active, true);
+			assert.equal(errored?.card.alert?.lastError, "File not found");
+			assert.equal(store.countActiveAlerts("s1"), 1);
+
+			// Clearing alertWhen removes the alert rule completely
+			const clearedRule = store.updateCard({ sessionId: "s1", id: "ci-watch", alertWhen: "" });
+			assert.equal(clearedRule?.alert, null);
+			assert.equal(store.countActiveAlerts("s1"), 0);
 		} finally {
 			store.close();
 		}
