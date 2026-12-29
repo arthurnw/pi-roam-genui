@@ -16,6 +16,31 @@
 	background: var(--semantic-color-background-surface);
 }
 
+.anw-genui-card.is-folded {
+	padding-bottom: 8px;
+}
+
+.anw-genui-submitted-bar {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 6px;
+	padding: 6px 8px;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-fill-secondary-positive);
+	color: var(--semantic-color-text-on-secondary-fill-positive);
+	font-size: 12px;
+}
+
+.anw-genui-submitted-text {
+	flex: 1;
+	min-width: 0;
+	font-weight: 500;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .anw-genui-card-chrome {
 	display: flex;
 	align-items: center;
@@ -23,6 +48,10 @@
 	gap: 8px;
 	margin-bottom: 6px;
 	min-height: 22px;
+}
+
+.anw-genui-card.is-folded .anw-genui-card-chrome {
+	margin-bottom: 0;
 }
 
 .anw-genui-card-meta {

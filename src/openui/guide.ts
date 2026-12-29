@@ -27,8 +27,8 @@ const BASICS = `### OpenUI Lang basics
 const PARTS: Record<string, string> = {
 	// Dev-native components
 	Diff: `Diff(path, patch?, oldText?, newText?, title?)
-  Unified code diff with syntax tinting, +/- counts, and click-to-open in Pi Files/Changes.
-  Provide either \`patch\` (unified diff text) or both \`oldText\` and \`newText\`.`,
+  Unified code diff with Shiki syntax highlighting, +/- counts, and click-to-open in Pi Files/Changes.
+  Provide \`patch\`, \`oldText\`+\`newText\`, OR omit all three to auto-load the live git patch from Pi's VCS remote.`,
 
 	Tests: `Tests(title?, cases, summary?)
   Test run report with pass/fail/skip filter tabs, failures expanded first, and clickable file:line links.

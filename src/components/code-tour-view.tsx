@@ -1,10 +1,12 @@
-// Guided multi-file code walkthrough with live Pi Files loading and highlighted line ranges.
+// Guided multi-file code walkthrough with live Pi Files loading, Shiki syntax coloring, and highlighted line ranges.
 
+import { useCodeColors } from "@earendil-works/pi-roam/v1/web";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CodeTourProps } from "../openui/dev-specs.ts";
 import { useGenuiHost } from "../web/host-context.tsx";
 import { FileLinkChip } from "./file-link-chip.tsx";
+import { languageFromPath, renderSyntaxTokens } from "./syntax-line.tsx";
 
 export function CodeTourView({ title, steps }: CodeTourProps) {
 	const host = useGenuiHost();
@@ -53,11 +55,22 @@ export function CodeTourView({ title, steps }: CodeTourProps) {
 		};
 	}, [step, host]);
 
+	const codeLines = useMemo(
+		() => (step?.code !== undefined ? step.code.replace(/\r\n/g, "\n").split("\n") : (loadedCode?.lines ?? [])),
+		[step?.code, loadedCode?.lines],
+	);
+	const codeText = useMemo(() => codeLines.join("\n"), [codeLines]);
+	const language = useMemo(() => (step ? languageFromPath(step.file) : undefined), [step]);
+	const shown = useMemo(
+		() => (codeLines.length > 0 ? { from: 0, to: Math.min(codeLines.length, 300) } : undefined),
+		[codeLines.length],
+	);
+	const colors = useCodeColors(codeText, language, shown);
+
 	if (!step) {
 		return <div className="anw-genui-panel anw-genui-empty">Empty code tour.</div>;
 	}
 
-	const codeLines = step.code !== undefined ? step.code.replace(/\r\n/g, "\n").split("\n") : (loadedCode?.lines ?? []);
 	const baseLine = step.code !== undefined ? (step.startLine ?? 1) : (loadedCode?.baseLine ?? 1);
 	const hlStart = step.startLine ?? baseLine;
 	const hlEnd = step.endLine ?? hlStart;
@@ -132,11 +145,12 @@ export function CodeTourView({ title, steps }: CodeTourProps) {
 								{codeLines.map((line, i) => {
 									const num = baseLine + i;
 									const highlighted = step.startLine !== undefined && num >= hlStart && num <= hlEnd;
+									const tokens = i >= colors.from ? colors.lines[i - colors.from] : undefined;
 									return (
 										<tr className={`anw-genui-tour-line ${highlighted ? "is-highlight" : ""}`} key={num}>
 											<td className="anw-genui-diff-num">{num}</td>
 											<td className="anw-genui-diff-code">
-												<code>{line}</code>
+												<code>{renderSyntaxTokens(tokens, line)}</code>
 											</td>
 										</tr>
 									);

@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { buildGuide } from "../src/openui/guide.ts";
+import { languageFromPath } from "../src/openui/language.ts";
 import { patchCardSource, validateCardSource } from "../src/openui/validate.ts";
 
 describe("validateCardSource", () => {
@@ -66,5 +67,12 @@ body = Text("Details")`;
 		const detail = buildGuide(["Decision", "Query"]);
 		assert.match(detail, /Decision\(title\?/);
 		assert.match(detail, /Query\("git"/);
+	});
+
+	it("infers Shiki languages from file paths", () => {
+		assert.equal(languageFromPath("src/app.tsx"), "tsx");
+		assert.equal(languageFromPath("scripts/build.mjs"), "js");
+		assert.equal(languageFromPath("Dockerfile"), "dockerfile");
+		assert.equal(languageFromPath("README"), undefined);
 	});
 });

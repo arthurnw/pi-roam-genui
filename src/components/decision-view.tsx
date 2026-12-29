@@ -62,6 +62,7 @@ export function DecisionView({ title, criteria, options, submitLabel }: Decision
 			await host.sendToAgent(
 				`Decision (${title ?? "Options"}): I choose "${optLabel}" (weighted score ${score.toFixed(1)}/10 with weights: ${weightSummary}).`,
 			);
+			host.markSubmitted(`Chose "${optLabel}" (${score.toFixed(1)}/10)`);
 		} finally {
 			setSendingId(null);
 		}

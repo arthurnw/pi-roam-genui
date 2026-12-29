@@ -8,7 +8,21 @@ import { useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
 import { FileLinkingContext, FileLinks } from "@earendil-works/pi-roam/v1/web/files";
 import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { ChangesPaneToken } from "@earendil-works/pi-roam/v1/web/vcs";
-import { AlertTriangle, Bell, BellOff, BellRing, Check, Code2, Copy, Pin, PinOff, RefreshCw } from "lucide-react";
+import {
+	AlertTriangle,
+	Bell,
+	BellOff,
+	BellRing,
+	Check,
+	CheckCircle2,
+	ChevronDown,
+	ChevronUp,
+	Code2,
+	Copy,
+	Pin,
+	PinOff,
+	RefreshCw,
+} from "lucide-react";
 import {
 	Component,
 	type ErrorInfo,
@@ -160,11 +174,13 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 	const mode = useSyncExternalStore<"light" | "dark">(subscribeColorScheme, currentColorScheme, () => "light");
 	const side = useSessionSide();
 	const fileLinking = useContext(FileLinkingContext);
-	const { toolProvider, readFileText } = useLiveHostTools(session, conversation);
+	const { toolProvider, readFileText, readVcsPatch } = useLiveHostTools(session, conversation);
 	const convHold = useHeld(AgentConversation, { session, conversation }, NO_MEMBERS);
 
 	const [showSource, setShowSource] = useState(false);
 	const [showAlertInfo, setShowAlertInfo] = useState(false);
+	const [collapsed, setCollapsed] = useState(false);
+	const [revising, setRevising] = useState(false);
 	const [copied, setCopied] = useState(false);
 	const [renderErrors, setRenderErrors] = useState<OpenUIError[]>([]);
 	const [queryControl, setQueryControl] = useState<QueryControl>({ isLoading: false, refresh: undefined });
@@ -242,6 +258,14 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 		[convHold, overlap],
 	);
 
+	const markSubmitted = useCallback(
+		(summary: string) => {
+			setRevising(false);
+			schedulePersist({ __submitted: { summary, at: new Date().toISOString() } });
+		},
+		[schedulePersist],
+	);
+
 	const handleAction = useCallback(
 		(event: ActionEvent) => {
 			const type = String(event.type);
@@ -272,10 +296,14 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 						? (event.formState as Record<string, unknown>)
 						: undefined;
 				const text = formatFormReply(base, formValues);
-				void sendToAgent(text);
+				void sendToAgent(text).then(() => {
+					if (event.formName) {
+						markSubmitted(base);
+					}
+				});
 			}
 		},
-		[openFile, openChanges, copyText, sendToAgent],
+		[openFile, openChanges, copyText, sendToAgent, markSubmitted],
 	);
 
 	const hostValue = useMemo<GenuiHostContextValue>(
@@ -288,7 +316,9 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 			openFile,
 			openChanges,
 			readFileText,
+			readVcsPatch,
 			sendToAgent,
+			markSubmitted,
 			copyText,
 		}),
 		[
@@ -300,7 +330,9 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 			openFile,
 			openChanges,
 			readFileText,
+			readVcsPatch,
 			sendToAgent,
+			markSubmitted,
 			copyText,
 		],
 	);
@@ -324,10 +356,20 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 	const hasLiveQuery = useMemo(() => extractQueryStatements(source).length > 0, [source]);
 	const alertFiring = Boolean(alert?.active && !alert.acked);
 	const alertHasError = Boolean(alert?.lastError);
+	const submitted =
+		localState.__submitted &&
+		typeof localState.__submitted === "object" &&
+		typeof (localState.__submitted as { summary?: unknown }).summary === "string"
+			? (localState.__submitted as { summary: string; at?: string })
+			: null;
+	const foldedSubmitted = surface === "inline" && submitted !== null && !revising && !showSource;
 
 	return (
 		<GenuiHostContext.Provider value={hostValue}>
-			<div className={`anw-genui-card is-${surface} ${alertFiring ? "has-alert" : ""}`} data-genui-card={cardId}>
+			<div
+				className={`anw-genui-card is-${surface} ${alertFiring ? "has-alert" : ""} ${collapsed || foldedSubmitted ? "is-folded" : ""}`}
+				data-genui-card={cardId}
+			>
 				<div className="anw-genui-card-chrome">
 					<div className="anw-genui-card-meta">
 						{title ? <span className="anw-genui-card-label">{title}</span> : null}
@@ -349,7 +391,7 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 						) : null}
 					</div>
 					<div className="anw-genui-card-tools">
-						{!showSource && queryControl.refresh ? (
+						{!showSource && !collapsed && !foldedSubmitted && queryControl.refresh ? (
 							<button
 								className="anw-genui-toolbar-btn"
 								disabled={queryControl.isLoading}
@@ -370,7 +412,10 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 						</button>
 						<button
 							className={`anw-genui-toolbar-btn ${showSource ? "is-active" : ""}`}
-							onClick={() => setShowSource((v) => !v)}
+							onClick={() => {
+								setCollapsed(false);
+								setShowSource((v) => !v);
+							}}
 							title={showSource ? "Show rendered card" : "View OpenUI Lang source"}
 							type="button"
 						>
@@ -385,92 +430,119 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 							>
 								{copied ? <Check size={13} /> : <Copy size={13} />}
 							</button>
+						) : !foldedSubmitted ? (
+							<button
+								className="anw-genui-toolbar-btn"
+								onClick={() => setCollapsed((v) => !v)}
+								title={collapsed ? "Expand card" : "Collapse card"}
+								type="button"
+							>
+								{collapsed ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
+							</button>
 						) : null}
 					</div>
 				</div>
 
-				{alert && (showAlertInfo || alertHasError) ? (
-					<div className={`anw-genui-alert-info ${alertHasError ? "is-error" : ""}`}>
-						<div className="anw-genui-alert-info-body">
-							<div className="anw-genui-alert-info-rule">
-								<span className="anw-genui-muted">Rule:</span> <code>{alert.when}</code>{" "}
-								<span className="anw-genui-muted">(every {alert.intervalSec}s)</span>
-							</div>
-							{alert.lastError ? (
-								<div className="anw-genui-alert-info-err">Check failed: {alert.lastError}</div>
-							) : null}
-						</div>
-						{onClearAlert ? (
-							<button
-								className="anw-genui-mini-btn"
-								onClick={() => {
-									setShowAlertInfo(false);
-									onClearAlert();
-								}}
-								title="Remove alert rule from this card"
-								type="button"
-							>
-								<BellOff size={11} />
-								<span>Remove alert</span>
-							</button>
-						) : null}
+				{foldedSubmitted && submitted ? (
+					<div className="anw-genui-submitted-bar">
+						<CheckCircle2 size={14} />
+						<span className="anw-genui-submitted-text">{submitted.summary}</span>
+						<button className="anw-genui-mini-btn" onClick={() => setRevising(true)} type="button">
+							Revise
+						</button>
 					</div>
 				) : null}
 
-				{alertFiring && alert ? (
-					<div className="anw-genui-alert-banner" role="alert">
-						<BellRing size={14} />
-						<div className="anw-genui-alert-text">
-							<strong>{alert.message || `Condition met: ${alert.when}`}</strong>
-							{alert.firedAt ? (
-								<span className="anw-genui-alert-time">
-									{" "}
-									· {new Date(alert.firedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-								</span>
-							) : null}
-						</div>
-						{onDismissAlert ? (
-							<button className="anw-genui-alert-dismiss" onClick={onDismissAlert} type="button">
-								Dismiss
-							</button>
+				{!collapsed && !foldedSubmitted ? (
+					<>
+						{alert && (showAlertInfo || alertHasError) ? (
+							<div className={`anw-genui-alert-info ${alertHasError ? "is-error" : ""}`}>
+								<div className="anw-genui-alert-info-body">
+									<div className="anw-genui-alert-info-rule">
+										<span className="anw-genui-muted">Rule:</span> <code>{alert.when}</code>{" "}
+										<span className="anw-genui-muted">(every {alert.intervalSec}s)</span>
+									</div>
+									{alert.lastError ? (
+										<div className="anw-genui-alert-info-err">Check failed: {alert.lastError}</div>
+									) : null}
+								</div>
+								{onClearAlert ? (
+									<button
+										className="anw-genui-mini-btn"
+										onClick={() => {
+											setShowAlertInfo(false);
+											onClearAlert();
+										}}
+										title="Remove alert rule from this card"
+										type="button"
+									>
+										<BellOff size={11} />
+										<span>Remove alert</span>
+									</button>
+								) : null}
+							</div>
 						) : null}
-					</div>
-				) : null}
 
-				{showSource ? (
-					<pre className="anw-genui-source-view">
-						<code>{source}</code>
-					</pre>
-				) : (
-					<CardErrorBoundary>
-						<ThemeProvider darkTheme={GENUI_DARK_THEME} lightTheme={GENUI_LIGHT_THEME} mode={mode}>
-							<div className="anw-genui-renderer-body">
-								<Renderer
-									initialState={localState}
-									key={`${cardId}:${hydrateEpoch}`}
-									library={genuiLibrary}
-									onAction={handleAction}
-									onError={setRenderErrors}
-									onStateUpdate={schedulePersist}
-									response={source}
-									toolProvider={toolProvider}
-								>
-									<QueryControlBridge onChange={setQueryControl} />
-									<Renderer.Content />
-								</Renderer>
+						{alertFiring && alert ? (
+							<div className="anw-genui-alert-banner" role="alert">
+								<BellRing size={14} />
+								<div className="anw-genui-alert-text">
+									<strong>{alert.message || `Condition met: ${alert.when}`}</strong>
+									{alert.firedAt ? (
+										<span className="anw-genui-alert-time">
+											{" "}
+											·{" "}
+											{new Date(alert.firedAt).toLocaleTimeString([], {
+												hour: "2-digit",
+												minute: "2-digit",
+											})}
+										</span>
+									) : null}
+								</div>
+								{onDismissAlert ? (
+									<button className="anw-genui-alert-dismiss" onClick={onDismissAlert} type="button">
+										Dismiss
+									</button>
+								) : null}
 							</div>
-						</ThemeProvider>
-					</CardErrorBoundary>
-				)}
+						) : null}
 
-				{renderErrors.length > 0 && !showSource ? (
-					<div className="anw-genui-error-list">
-						{renderErrors.slice(0, 3).map((e) => (
-							<div className="anw-genui-error" key={`${e.code}:${e.message}`}>
-								{e.message}
+						{showSource ? (
+							<pre className="anw-genui-source-view">
+								<code>{source}</code>
+							</pre>
+						) : (
+							<CardErrorBoundary>
+								<ThemeProvider darkTheme={GENUI_DARK_THEME} lightTheme={GENUI_LIGHT_THEME} mode={mode}>
+									<div className="anw-genui-renderer-body">
+										<Renderer
+											initialState={localState}
+											key={`${cardId}:${hydrateEpoch}`}
+											library={genuiLibrary}
+											onAction={handleAction}
+											onError={setRenderErrors}
+											onStateUpdate={schedulePersist}
+											response={source}
+											toolProvider={toolProvider}
+										>
+											<QueryControlBridge onChange={setQueryControl} />
+											<Renderer.Content />
+										</Renderer>
+									</div>
+								</ThemeProvider>
+							</CardErrorBoundary>
+						)}
+
+						{renderErrors.length > 0 && !showSource ? (
+							<div className="anw-genui-error-list">
+								{renderErrors.slice(0, 3).map((e) => (
+									<div className="anw-genui-error" key={`${e.code}:${e.message}`}>
+										{e.message}
+									</div>
+								))}
 							</div>
-						))}
-					</div>
+						) : null}
+					</>
 				) : null}
 			</div>
 		</GenuiHostContext.Provider>

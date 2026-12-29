@@ -25,6 +25,7 @@ function resolvePath(folder: string, inputPath: string): string {
 export type LiveToolsBundle = {
 	readonly toolProvider: Record<string, (args: Record<string, unknown>) => Promise<unknown>>;
 	readonly readFileText: (filePath: string) => Promise<string | null>;
+	readonly readVcsPatch: (filePath: string) => Promise<string | null>;
 	readonly location: Location | null;
 };
 
@@ -70,6 +71,51 @@ export function useLiveHostTools(session: SessionId, conversation: ConversationK
 			const res = await overlap((ctx) => files.read({ path: fullPath }, ctx));
 			if (res.kind !== "done") return null;
 			return res.value.kind === "text" ? res.value.text : null;
+		},
+		[overlap],
+	);
+
+	const readVcsPatch = useCallback(
+		async (filePath: string): Promise<string | null> => {
+			const { vcs, location: loc } = refs.current;
+			if (!vcs || !loc) return null;
+			const fullPath = resolvePath(loc.folder, filePath);
+			// Try locating the git repository at the file's parent folder first, then session folder.
+			const parentDir = fullPath.includes("/") ? fullPath.slice(0, fullPath.lastIndexOf("/")) || "/" : loc.folder;
+			const probeLoc = { machine: loc.machine, folder: parentDir };
+
+			let stackAt: { readonly machine: Location["machine"]; readonly folder: string } = probeLoc;
+			let stackCall = await overlap((ctx) => vcs.stack({ at: stackAt }, ctx));
+			if (stackCall.kind !== "done" || stackCall.value.kind === "none") {
+				stackAt = loc;
+				stackCall = await overlap((ctx) => vcs.stack({ at: stackAt }, ctx));
+			}
+			if (stackCall.kind !== "done" || stackCall.value.kind === "none") return null;
+
+			const { stack } = stackCall.value;
+			if (stack.revisions.length === 0) return null;
+
+			const rootPrefix = stack.root.endsWith("/") ? stack.root : `${stack.root}/`;
+			const repoPath = fullPath.startsWith(rootPrefix)
+				? fullPath.slice(rootPrefix.length)
+				: filePath.replace(/^\.\//, "");
+
+			const ranges: VcsRange[] = [];
+			const working = stack.revisions.find((r) => r.kind === "working");
+			if (working) ranges.push({ from: working.revision, to: working.revision });
+			const newest = stack.revisions[0]!;
+			const oldest = stack.revisions[stack.revisions.length - 1]!;
+			if (!working || oldest.revision !== working.revision) {
+				ranges.push({ from: oldest.revision, to: newest.revision });
+			}
+
+			for (const range of ranges) {
+				const patchCall = await overlap((ctx) => vcs.patch({ at: stackAt, range, path: repoPath }, ctx));
+				if (patchCall.kind === "done" && patchCall.value.text.trim().length > 0) {
+					return patchCall.value.text;
+				}
+			}
+			return null;
 		},
 		[overlap],
 	);
@@ -254,5 +300,5 @@ export function useLiveHostTools(session: SessionId, conversation: ConversationK
 		[overlap],
 	);
 
-	return { toolProvider, readFileText, location };
+	return { toolProvider, readFileText, readVcsPatch, location };
 }

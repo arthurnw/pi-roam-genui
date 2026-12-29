@@ -13,7 +13,9 @@ export type GenuiHostContextValue = {
 	readonly openFile: (filePath: string, line?: number, origin?: Element) => void;
 	readonly openChanges: () => void;
 	readonly readFileText: (filePath: string) => Promise<string | null>;
+	readonly readVcsPatch: (filePath: string) => Promise<string | null>;
 	readonly sendToAgent: (text: string) => Promise<void>;
+	readonly markSubmitted: (summary: string) => void;
 	readonly copyText: (text: string) => Promise<boolean>;
 };
 
