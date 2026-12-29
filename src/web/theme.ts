@@ -7,7 +7,7 @@ const type = (name: string) => `var(--semantic-typography-${name})`;
 const ink = (pct: number) => `color-mix(in srgb, ${color("text-primary")} ${pct}%, transparent)`;
 const SANS = "var(--semantic-typography-ui-primary-font-family)";
 const CORNER = "var(--semantic-dimension-radius-small)";
-const SURFACE = `calc(${CORNER} * 1.5)`;
+const SURFACE = "var(--semantic-dimension-radius-medium)";
 const SMALL = `400 var(--primitive-dimension-font-size-200)/1.35 ${SANS}`;
 const SECOND = `400 var(--semantic-typography-ui-secondary-font-size)/var(--semantic-typography-ui-secondary-line-height) ${SANS}`;
 const SECOND_NAMED = `var(--semantic-font-weight-ui-selected) var(--semantic-typography-ui-secondary-font-size)/var(--semantic-typography-ui-secondary-line-height) ${SANS}`;
@@ -25,7 +25,7 @@ const BASE_THEME: NonNullable<ThemeProviderProps["lightTheme"]> = {
 	highlightSubtle: color("background-fill-secondary"),
 	highlight: color("background-fill-ghost-neutral-hover"),
 	highlightStrong: color("background-fill-ghost-neutral-active"),
-	invertedBackground: color("background-fill-inverse"),
+	invertedBackground: color("background-fill-primary"),
 	infoBackground: color("background-fill-secondary-information"),
 	successBackground: color("background-fill-secondary-positive"),
 	alertBackground: color("background-fill-secondary-warning"),
@@ -40,25 +40,25 @@ const BASE_THEME: NonNullable<ThemeProviderProps["lightTheme"]> = {
 	textAlertPrimary: color("text-on-secondary-fill-warning"),
 	textDangerPrimary: color("text-on-secondary-fill-negative"),
 	interactiveAccentDefault: color("background-fill-selected"),
-	interactiveAccentHover: color("background-fill-selected-hover"),
-	interactiveAccentPressed: color("background-fill-selected-active"),
-	borderDefault: color("border-secondary"),
+	interactiveAccentHover: `color-mix(in srgb, ${color("background-fill-selected")} 88%, ${color("background-canvas")})`,
+	interactiveAccentPressed: `color-mix(in srgb, ${color("background-fill-selected")} 76%, ${color("background-canvas")})`,
+	borderDefault: `color-mix(in srgb, ${color("border-secondary")} 75%, transparent)`,
 	borderInteractive: color("border-edge"),
 	borderInteractiveEmphasis: color("border-primary"),
 	borderInteractiveSelected: color("border-information"),
 	borderAccent: color("focus-halo"),
 	borderDangerEmphasis: color("focus-ring-negative"),
 	borderDanger: "transparent",
-	radius2xs: "2px",
-	radiusXs: CORNER,
+	radius2xs: "3px",
+	radiusXs: "6px",
 	radiusS: CORNER,
 	radiusM: CORNER,
-	radiusL: CORNER,
+	radiusL: SURFACE,
 	radiusXl: SURFACE,
 	radius2xl: SURFACE,
 	radius3xl: SURFACE,
 	radius4xl: SURFACE,
-	spaceL: "14px",
+	spaceL: "16px",
 	shadowS: "none",
 	shadowM: "none",
 	shadowL: "var(--semantic-shadow-popup)",

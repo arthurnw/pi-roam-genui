@@ -1,32 +1,53 @@
-/* Theme-native styles for anw.genui (inline cards, Pinned Cards pane, and 7 dev-native components). */
+/* Theme-native styles for anw.genui (inline cards, Pinned Cards pane, and 7 dev-native components).
+ * Aligned with Pi Roam's Elanor semantic tokens and `svx.look` (quiet tonal separation,
+ * generous breathing room, whisper hairlines only where needed, dark & light, desktop & mobile). */
 
 .anw-genui-card {
+	--genui-surface: color-mix(
+		in srgb,
+		var(--semantic-color-text-primary) 2.5%,
+		var(--semantic-color-background-canvas)
+	);
+	--genui-surface-subtle: color-mix(
+		in srgb,
+		var(--semantic-color-text-primary) 4%,
+		var(--semantic-color-background-canvas)
+	);
+	--genui-hairline: color-mix(in srgb, var(--semantic-color-border-secondary) 70%, transparent);
+	--genui-hairline-soft: color-mix(in srgb, var(--semantic-color-border-secondary) 45%, transparent);
+	--genui-radius-card: var(--semantic-dimension-radius-medium, 12px);
+	--genui-radius-control: var(--semantic-dimension-radius-small, 8px);
+
 	position: relative;
-	border: 1px solid var(--semantic-color-border-secondary);
-	border-radius: calc(var(--semantic-dimension-radius-small) * 1.5);
-	background: var(--semantic-color-background-canvas);
-	padding: 10px 12px 12px;
-	margin: 8px 0;
+	border: 1px solid var(--genui-hairline);
+	border-radius: var(--genui-radius-card);
+	background: var(--genui-surface);
+	padding: 12px 14px 14px;
+	margin: 12px 0;
 	color: var(--semantic-color-text-primary);
 	font-family: var(--semantic-typography-ui-primary-font-family);
+	transition:
+		border-color 140ms ease,
+		background-color 140ms ease;
 }
 
 .anw-genui-card.is-pinned {
 	margin: 0;
-	background: var(--semantic-color-background-surface);
+	background: var(--semantic-color-background-canvas);
+	border-color: var(--genui-hairline);
 }
 
 .anw-genui-card.is-folded {
-	padding-bottom: 8px;
+	padding-bottom: 10px;
 }
 
 .anw-genui-submitted-bar {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	margin-top: 6px;
-	padding: 6px 8px;
-	border-radius: var(--semantic-dimension-radius-small);
+	margin-top: 8px;
+	padding: 8px 10px;
+	border-radius: var(--genui-radius-control);
 	background: var(--semantic-color-background-fill-secondary-positive);
 	color: var(--semantic-color-text-on-secondary-fill-positive);
 	font-size: 12px;
@@ -45,9 +66,9 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 8px;
-	margin-bottom: 6px;
-	min-height: 22px;
+	gap: 10px;
+	margin-bottom: 10px;
+	min-height: 26px;
 }
 
 .anw-genui-card.is-folded .anw-genui-card-chrome {
@@ -57,7 +78,7 @@
 .anw-genui-card-meta {
 	display: flex;
 	align-items: center;
-	gap: 6px;
+	gap: 8px;
 	min-width: 0;
 }
 
@@ -74,7 +95,7 @@
 	font-size: 10px;
 	font-weight: 700;
 	letter-spacing: 0.04em;
-	padding: 1px 6px;
+	padding: 2px 7px;
 	border-radius: 999px;
 	background: var(--semantic-color-background-fill-secondary-positive);
 	color: var(--semantic-color-text-on-secondary-fill-positive);
@@ -91,18 +112,39 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 24px;
-	height: 24px;
+	width: 26px;
+	height: 26px;
 	border: 1px solid transparent;
-	border-radius: var(--semantic-dimension-radius-small);
+	border-radius: var(--genui-radius-control);
 	background: transparent;
 	color: var(--semantic-color-text-secondary);
 	cursor: pointer;
+	transition:
+		background-color 120ms ease,
+		color 120ms ease;
 }
 
 .anw-genui-toolbar-btn:hover {
 	background: var(--semantic-color-background-fill-ghost-neutral-hover);
 	color: var(--semantic-color-text-primary);
+}
+
+.anw-genui-toolbar-btn:focus-visible,
+.anw-genui-header-btn:focus-visible,
+.anw-genui-mini-btn:focus-visible,
+.anw-genui-file-chip:focus-visible,
+.anw-genui-filter-pill:focus-visible,
+.anw-genui-plan-toggle:focus-visible,
+.anw-genui-test-name:focus-visible,
+.anw-genui-action-btn:focus-visible,
+.anw-genui-git-file-row:focus-visible,
+.anw-genui-tour-tab:focus-visible,
+.anw-genui-armed-pill:focus-visible,
+.anw-genui-alert-dismiss:focus-visible,
+.anw-genui-toast-open:focus-visible,
+.anw-genui-toast-close:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-halo, var(--semantic-color-focus-ring));
+	outline-offset: 1px;
 }
 
 .anw-genui-toolbar-btn.is-pinned,
@@ -117,27 +159,27 @@
 
 .anw-genui-source-view {
 	margin: 4px 0 0;
-	padding: 10px;
-	border-radius: var(--semantic-dimension-radius-small);
+	padding: 12px 14px;
+	border-radius: var(--genui-radius-control);
 	background: var(--semantic-color-background-fill-secondary);
 	font-family: var(--primitive-font-family-mono);
 	font-size: 12px;
-	line-height: 1.45;
+	line-height: 1.5;
 	overflow-x: auto;
 	white-space: pre-wrap;
 	word-break: break-word;
 }
 
 .anw-genui-error-list {
-	margin-top: 8px;
+	margin-top: 10px;
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
+	gap: 6px;
 }
 
 .anw-genui-error {
-	padding: 6px 8px;
-	border-radius: var(--semantic-dimension-radius-small);
+	padding: 8px 10px;
+	border-radius: var(--genui-radius-control);
 	background: var(--semantic-color-background-fill-secondary-negative);
 	color: var(--semantic-color-text-on-secondary-fill-negative);
 	font-size: 12px;
@@ -147,12 +189,13 @@
 .anw-genui-pane {
 	height: 100%;
 	overflow-y: auto;
-	padding: 12px;
+	padding: 14px;
 	box-sizing: border-box;
+	background: color-mix(in srgb, var(--semantic-color-text-primary) 2%, var(--semantic-color-background-canvas));
 }
 
 .anw-genui-pane-status {
-	padding: 16px;
+	padding: 20px;
 	font-size: 13px;
 	color: var(--semantic-color-text-secondary);
 }
@@ -160,7 +203,7 @@
 .anw-genui-pane-list {
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
+	gap: 14px;
 }
 
 .anw-genui-pane-empty {
@@ -169,8 +212,8 @@
 	align-items: center;
 	justify-content: center;
 	text-align: center;
-	gap: 8px;
-	padding: 48px 20px;
+	gap: 10px;
+	padding: 56px 24px;
 	color: var(--semantic-color-text-secondary);
 }
 
@@ -183,21 +226,24 @@
 .anw-genui-pane-empty-hint {
 	font-size: 12px;
 	max-width: 280px;
-	line-height: 1.45;
+	line-height: 1.5;
 }
 
 /* Header / titlebar pin buttons */
 .anw-genui-header-btn {
 	display: inline-flex;
 	align-items: center;
-	gap: 4px;
-	padding: 3px 7px;
+	gap: 5px;
+	padding: 4px 8px;
 	border: 1px solid transparent;
-	border-radius: var(--semantic-dimension-radius-small);
+	border-radius: var(--semantic-dimension-radius-small, 8px);
 	background: transparent;
 	color: var(--semantic-color-text-secondary);
 	font-size: 12px;
 	cursor: pointer;
+	transition:
+		background-color 120ms ease,
+		color 120ms ease;
 }
 
 .anw-genui-header-btn:hover {
@@ -208,7 +254,7 @@
 .anw-genui-header-badge {
 	font-size: 10px;
 	font-weight: 700;
-	padding: 0 5px;
+	padding: 1px 6px;
 	border-radius: 999px;
 	background: var(--semantic-color-background-fill-secondary-information);
 	color: var(--semantic-color-text-on-secondary-fill-information);
@@ -242,13 +288,17 @@
 	color: var(--semantic-color-text-on-primary-fill);
 }
 
-/* Shared dev-native component chrome */
+/* Shared dev-native component chrome — tonal hierarchy instead of heavy nested borders */
 .anw-genui-panel {
-	border: 1px solid var(--semantic-color-border-secondary);
-	border-radius: var(--semantic-dimension-radius-small);
-	background: var(--semantic-color-background-surface);
+	border: 1px solid var(--genui-hairline-soft);
+	border-radius: var(--genui-radius-control);
+	background: var(--semantic-color-background-canvas);
 	overflow: hidden;
 	font-size: 13px;
+}
+
+.anw-genui-card.is-pinned .anw-genui-panel {
+	background: var(--genui-surface);
 }
 
 .anw-genui-panel-header {
@@ -257,16 +307,15 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px;
-	padding: 8px 10px;
-	border-bottom: 1px solid var(--semantic-color-border-secondary);
-	background: var(--semantic-color-background-fill-secondary);
+	padding: 10px 12px;
+	background: var(--genui-surface-subtle);
 }
 
 .anw-genui-panel-title-group {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 6px;
+	gap: 8px;
 	min-width: 0;
 }
 
@@ -283,10 +332,10 @@
 }
 
 .anw-genui-subnote {
-	padding: 6px 10px;
+	padding: 8px 12px;
 	font-size: 12px;
 	color: var(--semantic-color-text-secondary);
-	border-bottom: 1px solid var(--semantic-color-border-secondary);
+	background: color-mix(in srgb, var(--semantic-color-text-primary) 1.5%, transparent);
 }
 
 .anw-genui-muted {
@@ -300,7 +349,7 @@
 }
 
 .anw-genui-empty {
-	padding: 12px;
+	padding: 18px 14px;
 	font-size: 12px;
 	color: var(--semantic-color-text-secondary);
 	text-align: center;
@@ -309,18 +358,22 @@
 .anw-genui-mini-btn {
 	display: inline-flex;
 	align-items: center;
-	gap: 4px;
-	padding: 3px 7px;
-	border: 1px solid var(--semantic-color-border-secondary);
-	border-radius: var(--semantic-dimension-radius-small);
+	gap: 5px;
+	padding: 4px 9px;
+	border: 1px solid var(--genui-hairline);
+	border-radius: var(--genui-radius-control);
 	background: var(--semantic-color-background-canvas);
 	color: var(--semantic-color-text-primary);
 	font-size: 11px;
 	cursor: pointer;
+	transition:
+		background-color 120ms ease,
+		border-color 120ms ease;
 }
 
 .anw-genui-mini-btn:hover:not(:disabled) {
 	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	border-color: var(--semantic-color-border-edge, var(--semantic-color-border-secondary));
 }
 
 .anw-genui-mini-btn:disabled {
@@ -332,10 +385,10 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
-	padding: 2px 6px;
-	border: 1px solid var(--semantic-color-border-secondary);
-	border-radius: var(--semantic-dimension-radius-small);
-	background: var(--semantic-color-background-canvas);
+	padding: 2px 7px;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	background: var(--semantic-color-background-fill-secondary);
 	color: var(--semantic-color-text-link);
 	font-family: var(--primitive-font-family-mono);
 	font-size: 11px;
@@ -344,24 +397,27 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+	transition:
+		background-color 120ms ease,
+		border-color 120ms ease;
 }
 
 .anw-genui-file-chip:hover {
-	border-color: var(--semantic-color-border-information);
+	border-color: color-mix(in srgb, var(--semantic-color-border-information) 50%, transparent);
 	background: var(--semantic-color-background-fill-secondary-information);
 }
 
 .anw-genui-file-chips {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 4px;
-	margin-top: 4px;
+	gap: 5px;
+	margin-top: 5px;
 }
 
 .anw-genui-pill {
 	display: inline-flex;
 	align-items: center;
-	padding: 1px 7px;
+	padding: 2px 8px;
 	border-radius: 999px;
 	font-size: 11px;
 	font-weight: 600;
@@ -400,11 +456,14 @@
 .anw-genui-filter-pills {
 	display: flex;
 	align-items: center;
-	gap: 4px;
+	gap: 3px;
+	padding: 2px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--semantic-color-text-primary) 4%, transparent);
 }
 
 .anw-genui-filter-pill {
-	padding: 2px 7px;
+	padding: 3px 9px;
 	border: 1px solid transparent;
 	border-radius: 999px;
 	background: transparent;
@@ -412,23 +471,26 @@
 	font-size: 11px;
 	text-transform: capitalize;
 	cursor: pointer;
+	transition:
+		background-color 120ms ease,
+		color 120ms ease;
 }
 
 .anw-genui-filter-pill:hover {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
 }
 
 .anw-genui-filter-pill.is-active {
 	background: var(--semantic-color-background-canvas);
-	border-color: var(--semantic-color-border-secondary);
 	color: var(--semantic-color-text-primary);
 	font-weight: 600;
+	box-shadow: 0 1px 2px color-mix(in srgb, var(--semantic-color-text-primary) 8%, transparent);
 }
 
 /* Diff & CodeTour tables */
 .anw-genui-diff-stats {
 	display: inline-flex;
-	gap: 5px;
+	gap: 6px;
 	font-family: var(--primitive-font-family-mono);
 	font-size: 11px;
 	font-weight: 600;
@@ -448,6 +510,12 @@
 	max-height: 360px;
 	overflow-y: auto;
 	background: var(--semantic-color-background-canvas);
+	padding: 4px 0;
+}
+
+.anw-genui-code-box {
+	border-radius: var(--genui-radius-control);
+	border: 1px solid var(--genui-hairline-soft);
 }
 
 .anw-genui-diff-table {
@@ -455,29 +523,29 @@
 	border-collapse: collapse;
 	font-family: var(--primitive-font-family-mono);
 	font-size: 12px;
-	line-height: 1.45;
+	line-height: 1.5;
 }
 
 .anw-genui-diff-num {
 	width: 1%;
-	min-width: 34px;
-	padding: 1px 6px;
+	min-width: 36px;
+	padding: 1px 8px;
 	text-align: right;
 	user-select: none;
 	color: var(--semantic-color-text-secondary);
-	opacity: 0.7;
-	border-right: 1px solid var(--semantic-color-border-secondary);
+	opacity: 0.6;
+	border-right: 1px solid var(--genui-hairline-soft);
 }
 
 .anw-genui-diff-sigil {
-	width: 18px;
+	width: 20px;
 	text-align: center;
 	user-select: none;
 	font-weight: 700;
 }
 
 .anw-genui-diff-code {
-	padding: 1px 8px;
+	padding: 1px 10px;
 	white-space: pre;
 }
 
@@ -502,7 +570,7 @@
 /* Progress / ratio bars */
 .anw-genui-ratio-bar {
 	display: flex;
-	height: 5px;
+	height: 4px;
 	width: 100%;
 	background: var(--semantic-color-background-fill-secondary);
 	overflow: hidden;
@@ -521,46 +589,64 @@
 	opacity: 0.4;
 }
 
-/* Lists: Tests, Acceptance, Plan, GitChanges */
+/* Lists: Tests, Acceptance, Plan, GitChanges — soft tonal separation & clean spacing */
 .anw-genui-list {
 	display: flex;
 	flex-direction: column;
+	padding: 4px;
+	gap: 2px;
 }
 
 .anw-genui-test-row,
 .anw-genui-accept-row,
 .anw-genui-plan-row,
 .anw-genui-commit-row {
-	border-bottom: 1px solid var(--semantic-color-border-secondary);
-	padding: 7px 10px;
+	border-radius: 6px;
+	padding: 8px 10px;
+	transition: background-color 120ms ease;
 }
 
-.anw-genui-test-row:last-child,
-.anw-genui-accept-row:last-child,
-.anw-genui-plan-row:last-child,
-.anw-genui-commit-row:last-child {
-	border-bottom: none;
+.anw-genui-test-row:hover,
+.anw-genui-accept-row:hover,
+.anw-genui-plan-row:hover,
+.anw-genui-commit-row:hover {
+	background: color-mix(in srgb, var(--semantic-color-text-primary) 3%, transparent);
 }
 
 .anw-genui-test-main {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: 10px;
 }
 
 .anw-genui-plan-toggle {
 	border: none;
 	background: transparent;
-	padding: 1px 0 0;
+	padding: 3px;
+	margin: -2px 0 0 -3px;
+	border-radius: 999px;
 	cursor: pointer;
 	color: var(--semantic-color-text-secondary);
 	display: inline-flex;
 	flex-shrink: 0;
+	transition:
+		background-color 120ms ease,
+		transform 120ms ease;
+}
+
+.anw-genui-plan-toggle:hover:not(:disabled) {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	transform: scale(1.06);
+}
+
+.anw-genui-plan-toggle:disabled {
+	cursor: default;
 }
 
 .anw-genui-status-icon {
 	display: inline-flex;
 	flex-shrink: 0;
+	margin-top: 1px;
 }
 
 .is-pass > .anw-genui-status-icon,
@@ -584,6 +670,7 @@
 	flex: 1;
 	text-align: left;
 	border: none;
+	border-radius: 4px;
 	background: transparent;
 	padding: 0;
 	color: var(--semantic-color-text-primary);
@@ -606,13 +693,14 @@
 }
 
 .anw-genui-test-msg {
-	margin: 6px 0 2px 22px;
-	padding: 8px;
-	border-radius: var(--semantic-dimension-radius-small);
+	margin: 8px 0 2px 24px;
+	padding: 9px 11px;
+	border-radius: var(--genui-radius-control);
 	background: var(--semantic-color-background-fill-secondary-negative);
 	color: var(--semantic-color-text-on-secondary-fill-negative);
 	font-family: var(--primitive-font-family-mono);
 	font-size: 11px;
+	line-height: 1.45;
 	white-space: pre-wrap;
 	overflow-x: auto;
 }
@@ -621,7 +709,7 @@
 .anw-genui-plan-row {
 	display: flex;
 	align-items: flex-start;
-	gap: 8px;
+	gap: 10px;
 }
 
 .anw-genui-accept-body,
@@ -630,7 +718,7 @@
 	min-width: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 3px;
+	gap: 4px;
 }
 
 .anw-genui-accept-top,
@@ -663,16 +751,17 @@
 .anw-genui-weights-grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-	gap: 10px;
-	padding: 10px;
-	border-bottom: 1px solid var(--semantic-color-border-secondary);
-	background: var(--semantic-color-background-canvas);
+	gap: 12px;
+	margin: 10px 12px 2px;
+	padding: 10px 12px;
+	border-radius: var(--genui-radius-control);
+	background: var(--genui-surface-subtle);
 }
 
 .anw-genui-weight-item {
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
+	gap: 5px;
 	font-size: 12px;
 }
 
@@ -685,27 +774,36 @@
 .anw-genui-weight-item input[type="range"] {
 	width: 100%;
 	accent-color: var(--semantic-color-background-fill-selected);
+	cursor: pointer;
 }
 
 .anw-genui-decision-options {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
-	padding: 10px;
+	gap: 10px;
+	padding: 12px;
 }
 
 .anw-genui-decision-card {
-	border: 1px solid var(--semantic-color-border-secondary);
-	border-radius: var(--semantic-dimension-radius-small);
-	padding: 10px;
-	background: var(--semantic-color-background-canvas);
+	border: 1px solid var(--genui-hairline-soft);
+	border-radius: var(--genui-radius-control);
+	padding: 12px 14px;
+	background: var(--genui-surface);
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: 10px;
+	transition:
+		border-color 140ms ease,
+		background-color 140ms ease;
 }
 
 .anw-genui-decision-card.is-winner {
-	border-color: var(--semantic-color-border-information);
+	border-color: color-mix(in srgb, var(--semantic-color-border-information) 55%, transparent);
+	background: color-mix(
+		in srgb,
+		var(--semantic-color-background-fill-secondary-information) 26%,
+		var(--semantic-color-background-canvas)
+	);
 }
 
 .anw-genui-decision-top {
@@ -736,14 +834,14 @@
 .anw-genui-score-bars {
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
+	gap: 5px;
 }
 
 .anw-genui-score-bar-row {
 	display: grid;
 	grid-template-columns: 110px 1fr 24px;
 	align-items: center;
-	gap: 8px;
+	gap: 10px;
 	font-size: 11px;
 }
 
@@ -770,14 +868,14 @@
 .anw-genui-pros-cons {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 4px;
+	gap: 5px;
 }
 
 .anw-genui-pro-tag,
 .anw-genui-con-tag {
 	font-size: 11px;
-	padding: 2px 6px;
-	border-radius: var(--semantic-dimension-radius-small);
+	padding: 2px 7px;
+	border-radius: 6px;
 }
 
 .anw-genui-pro-tag {
@@ -796,38 +894,63 @@
 }
 
 .anw-genui-action-btn {
-	padding: 5px 10px;
-	border: 1px solid var(--semantic-color-border-secondary);
-	border-radius: var(--semantic-dimension-radius-small);
-	background: var(--semantic-color-background-fill-secondary);
+	padding: 6px 12px;
+	border: 1px solid var(--genui-hairline);
+	border-radius: var(--genui-radius-control);
+	background: var(--semantic-color-background-canvas);
 	color: var(--semantic-color-text-primary);
 	font-size: 12px;
 	font-weight: 500;
 	cursor: pointer;
+	transition:
+		background-color 120ms ease,
+		opacity 120ms ease;
 }
 
 .anw-genui-action-btn.is-primary {
-	background: var(--semantic-color-background-fill-selected);
+	background: var(--semantic-color-background-fill-primary, var(--semantic-color-background-fill-selected));
 	border-color: transparent;
 	color: var(--semantic-color-text-on-primary-fill);
 }
 
 .anw-genui-action-btn:hover:not(:disabled) {
-	opacity: 0.9;
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.anw-genui-action-btn.is-primary:hover:not(:disabled) {
+	background: var(--semantic-color-background-fill-primary-hover, var(--semantic-color-background-fill-selected));
+	opacity: 0.92;
+}
+
+.anw-genui-action-btn:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
 }
 
 /* GitChanges */
 .anw-genui-search-wrap {
 	display: flex;
 	align-items: center;
-	gap: 6px;
+	gap: 8px;
+	margin: 10px 10px 4px;
 	padding: 6px 10px;
-	border-bottom: 1px solid var(--semantic-color-border-secondary);
+	border: 1px solid transparent;
+	border-radius: var(--genui-radius-control);
+	background: var(--semantic-color-background-fill-secondary);
 	color: var(--semantic-color-text-secondary);
+	transition:
+		border-color 120ms ease,
+		background-color 120ms ease;
+}
+
+.anw-genui-search-wrap:focus-within {
+	border-color: var(--semantic-color-focus-ring);
+	background: var(--semantic-color-background-canvas);
 }
 
 .anw-genui-search-input {
 	flex: 1;
+	min-width: 0;
 	border: none;
 	background: transparent;
 	color: var(--semantic-color-text-primary);
@@ -838,19 +961,16 @@
 .anw-genui-git-file-row {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: 10px;
 	width: 100%;
 	border: none;
-	border-bottom: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 6px;
 	background: transparent;
-	padding: 6px 10px;
+	padding: 7px 10px;
 	text-align: left;
 	cursor: pointer;
 	color: var(--semantic-color-text-primary);
-}
-
-.anw-genui-git-file-row:last-child {
-	border-bottom: none;
+	transition: background-color 120ms ease;
 }
 
 .anw-genui-git-file-row:hover {
@@ -858,12 +978,12 @@
 }
 
 .anw-genui-git-badge {
-	width: 18px;
-	height: 18px;
+	width: 19px;
+	height: 19px;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	border-radius: 4px;
+	border-radius: 5px;
 	font-family: var(--primitive-font-family-mono);
 	font-size: 11px;
 	font-weight: 700;
@@ -892,6 +1012,7 @@
 
 .anw-genui-git-path {
 	flex: 1;
+	min-width: 0;
 	font-family: var(--primitive-font-family-mono);
 	font-size: 12px;
 	overflow: hidden;
@@ -902,7 +1023,7 @@
 .anw-genui-commit-row {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: 10px;
 	font-size: 12px;
 }
 
@@ -913,6 +1034,7 @@
 
 .anw-genui-commit-msg {
 	flex: 1;
+	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -921,30 +1043,38 @@
 /* CodeTour */
 .anw-genui-tour-tabs {
 	display: flex;
-	gap: 4px;
+	gap: 6px;
 	overflow-x: auto;
-	padding: 6px 10px;
-	border-bottom: 1px solid var(--semantic-color-border-secondary);
-	background: var(--semantic-color-background-canvas);
+	padding: 8px 12px;
+	background: color-mix(in srgb, var(--semantic-color-text-primary) 2%, transparent);
 }
 
 .anw-genui-tour-tab {
 	display: inline-flex;
 	align-items: center;
-	gap: 5px;
-	padding: 4px 8px;
-	border: 1px solid var(--semantic-color-border-secondary);
-	border-radius: var(--semantic-dimension-radius-small);
+	gap: 6px;
+	padding: 5px 10px;
+	border: 1px solid transparent;
+	border-radius: var(--genui-radius-control);
 	background: transparent;
 	color: var(--semantic-color-text-secondary);
 	font-size: 12px;
 	white-space: nowrap;
 	cursor: pointer;
+	transition:
+		background-color 120ms ease,
+		color 120ms ease,
+		border-color 120ms ease;
+}
+
+.anw-genui-tour-tab:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
 }
 
 .anw-genui-tour-tab.is-active {
 	background: var(--semantic-color-background-fill-secondary-information);
-	border-color: var(--semantic-color-border-information);
+	border-color: color-mix(in srgb, var(--semantic-color-border-information) 45%, transparent);
 	color: var(--semantic-color-text-on-secondary-fill-information);
 	font-weight: 600;
 }
@@ -956,10 +1086,10 @@
 }
 
 .anw-genui-tour-step {
-	padding: 10px;
+	padding: 12px;
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: 10px;
 }
 
 .anw-genui-tour-step-head {
@@ -972,7 +1102,7 @@
 
 .anw-genui-tour-note {
 	font-size: 13px;
-	line-height: 1.5;
+	line-height: 1.55;
 	color: var(--semantic-color-text-primary);
 	white-space: pre-wrap;
 }
@@ -996,21 +1126,24 @@
 
 /* Pinned card alerts: armed pill, card alert banner, header alert badge, floating toast stack */
 .anw-genui-card.has-alert {
-	border-color: var(--semantic-color-focus-ring-negative);
+	border-color: color-mix(in srgb, var(--semantic-color-focus-ring-negative) 65%, transparent);
 }
 
 .anw-genui-armed-pill {
 	display: inline-flex;
 	align-items: center;
-	gap: 3px;
+	gap: 4px;
 	font-size: 10px;
 	font-weight: 600;
-	padding: 1px 6px;
+	padding: 2px 7px;
 	border: none;
 	border-radius: 999px;
 	background: var(--semantic-color-background-fill-secondary);
 	color: var(--semantic-color-text-secondary);
 	cursor: pointer;
+	transition:
+		background-color 120ms ease,
+		color 120ms ease;
 }
 
 .anw-genui-armed-pill:hover {
@@ -1029,16 +1162,16 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px;
-	padding: 6px 8px;
-	margin-bottom: 8px;
-	border: 1px solid var(--semantic-color-border-secondary);
-	border-radius: var(--semantic-dimension-radius-small);
+	padding: 8px 10px;
+	margin-bottom: 10px;
+	border: 1px solid var(--genui-hairline-soft);
+	border-radius: var(--genui-radius-control);
 	background: var(--semantic-color-background-fill-secondary);
 	font-size: 11px;
 }
 
 .anw-genui-alert-info.is-error {
-	border-color: var(--semantic-color-background-fill-secondary-warning);
+	border-color: color-mix(in srgb, var(--semantic-color-border-warning) 50%, transparent);
 	background: color-mix(in srgb, var(--semantic-color-background-fill-secondary-warning) 45%, transparent);
 }
 
@@ -1063,10 +1196,10 @@
 .anw-genui-alert-banner {
 	display: flex;
 	align-items: center;
-	gap: 8px;
-	padding: 7px 10px;
-	margin-bottom: 8px;
-	border-radius: var(--semantic-dimension-radius-small);
+	gap: 10px;
+	padding: 9px 12px;
+	margin-bottom: 10px;
+	border-radius: var(--genui-radius-control);
 	background: var(--semantic-color-background-fill-secondary-negative);
 	color: var(--semantic-color-text-on-secondary-fill-negative);
 	font-size: 12px;
@@ -1083,19 +1216,20 @@
 }
 
 .anw-genui-alert-dismiss {
-	padding: 2px 8px;
-	border: 1px solid currentColor;
-	border-radius: var(--semantic-dimension-radius-small);
+	padding: 3px 9px;
+	border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+	border-radius: var(--genui-radius-control);
 	background: transparent;
 	color: inherit;
 	font-size: 11px;
 	font-weight: 600;
 	cursor: pointer;
 	flex-shrink: 0;
+	transition: background-color 120ms ease;
 }
 
 .anw-genui-alert-dismiss:hover {
-	opacity: 0.85;
+	background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 .anw-genui-header-btn.has-alert {
@@ -1111,11 +1245,11 @@
 .anw-genui-toast-stack {
 	position: fixed;
 	right: 16px;
-	bottom: 16px;
+	bottom: calc(16px + env(safe-area-inset-bottom, 0px));
 	z-index: 9999;
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: 10px;
 	max-width: 360px;
 }
 
@@ -1123,9 +1257,9 @@
 	display: flex;
 	align-items: flex-start;
 	gap: 10px;
-	padding: 10px 12px;
-	border: 1px solid var(--semantic-color-focus-ring-negative);
-	border-radius: calc(var(--semantic-dimension-radius-small) * 1.5);
+	padding: 12px 14px;
+	border: 1px solid color-mix(in srgb, var(--semantic-color-focus-ring-negative) 65%, transparent);
+	border-radius: var(--semantic-dimension-radius-medium, 12px);
 	background: var(--semantic-color-background-surface);
 	color: var(--semantic-color-text-primary);
 	box-shadow: var(--semantic-shadow-popup);
@@ -1144,7 +1278,7 @@
 	min-width: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
+	gap: 3px;
 }
 
 .anw-genui-toast-title {
@@ -1154,7 +1288,7 @@
 
 .anw-genui-toast-msg {
 	color: var(--semantic-color-text-secondary);
-	line-height: 1.4;
+	line-height: 1.45;
 }
 
 .anw-genui-toast-actions {
@@ -1165,10 +1299,10 @@
 }
 
 .anw-genui-toast-open {
-	padding: 3px 8px;
+	padding: 4px 10px;
 	border: none;
-	border-radius: var(--semantic-dimension-radius-small);
-	background: var(--semantic-color-background-fill-selected);
+	border-radius: var(--semantic-dimension-radius-small, 8px);
+	background: var(--semantic-color-background-fill-primary, var(--semantic-color-background-fill-selected));
 	color: var(--semantic-color-text-on-primary-fill);
 	font-size: 11px;
 	font-weight: 600;
@@ -1179,13 +1313,16 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 22px;
-	height: 22px;
+	width: 24px;
+	height: 24px;
 	border: none;
-	border-radius: var(--semantic-dimension-radius-small);
+	border-radius: var(--semantic-dimension-radius-small, 8px);
 	background: transparent;
 	color: var(--semantic-color-text-secondary);
 	cursor: pointer;
+	transition:
+		background-color 120ms ease,
+		color 120ms ease;
 }
 
 .anw-genui-toast-close:hover {
@@ -1193,21 +1330,81 @@
 	color: var(--semantic-color-text-primary);
 }
 
-/* Mobile / narrow viewport responsiveness */
+@media (prefers-reduced-motion: reduce) {
+	.anw-genui-card,
+	.anw-genui-toolbar-btn,
+	.anw-genui-header-btn,
+	.anw-genui-mini-btn,
+	.anw-genui-file-chip,
+	.anw-genui-filter-pill,
+	.anw-genui-test-row,
+	.anw-genui-accept-row,
+	.anw-genui-plan-row,
+	.anw-genui-commit-row,
+	.anw-genui-plan-toggle,
+	.anw-genui-decision-card,
+	.anw-genui-action-btn,
+	.anw-genui-search-wrap,
+	.anw-genui-git-file-row,
+	.anw-genui-tour-tab,
+	.anw-genui-armed-pill,
+	.anw-genui-alert-dismiss,
+	.anw-genui-toast-close {
+		transition: none;
+	}
+}
+
+/* Mobile / narrow viewport & touch responsiveness */
+@media (pointer: coarse) {
+	.anw-genui-toolbar-btn {
+		width: 34px;
+		height: 34px;
+	}
+
+	.anw-genui-mini-btn,
+	.anw-genui-action-btn,
+	.anw-genui-tour-tab {
+		min-height: 32px;
+	}
+
+	.anw-genui-git-file-row {
+		padding: 10px;
+	}
+}
+
 @media (max-width: 640px) {
 	.anw-genui-card {
-		padding: 8px 10px 10px;
+		padding: 10px 12px 12px;
+		margin: 10px 0;
+	}
+
+	.anw-genui-pane {
+		padding: 10px;
+	}
+
+	.anw-genui-pane-list {
+		gap: 10px;
 	}
 
 	.anw-genui-panel-header {
-		padding: 7px 8px;
+		padding: 9px 10px;
 		gap: 6px;
 	}
 
 	.anw-genui-weights-grid {
 		grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+		gap: 10px;
+		margin: 8px 10px 2px;
+		padding: 9px 10px;
+	}
+
+	.anw-genui-decision-options {
+		padding: 10px;
 		gap: 8px;
-		padding: 8px;
+	}
+
+	.anw-genui-decision-card {
+		padding: 10px 12px;
 	}
 
 	.anw-genui-score-bar-row {
@@ -1216,7 +1413,7 @@
 	}
 
 	.anw-genui-toast-stack {
-		top: 56px;
+		top: calc(56px + env(safe-area-inset-top, 0px));
 		bottom: auto;
 		left: 10px;
 		right: 10px;
