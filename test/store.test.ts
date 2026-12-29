@@ -54,4 +54,26 @@ describe("GenuiStore", () => {
 			store.close();
 		}
 	});
+
+	it("reorders pinned cards cleanly while preserving any omitted pinned cards at the end", () => {
+		const store = new GenuiStore(":memory:");
+		try {
+			store.upsertCard({ sessionId: "s", id: "a", source: 'root = Col([Title("A")])', pinned: true });
+			store.upsertCard({ sessionId: "s", id: "b", source: 'root = Col([Title("B")])', pinned: true });
+			store.upsertCard({ sessionId: "s", id: "c", source: 'root = Col([Title("C")])', pinned: true });
+			store.upsertCard({ sessionId: "s", id: "d", source: 'root = Col([Title("D")])', pinned: false });
+
+			const reordered = store.reorderPinned("s", ["c", "a"]);
+			assert.deepEqual(
+				reordered.map((x) => x.id),
+				["c", "a", "b"],
+			);
+			assert.deepEqual(
+				store.listCards("s", { pinnedOnly: true }).map((x) => x.id),
+				["c", "a", "b"],
+			);
+		} finally {
+			store.close();
+		}
+	});
 });

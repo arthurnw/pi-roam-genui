@@ -182,8 +182,17 @@ function PinnedCardsPaneView({ session, conversation }: SidePartProps<undefined>
 				</div>
 			) : (
 				<div className="anw-genui-pane-list">
-					{cards.map((card) => {
+					{cards.map((card, idx) => {
 						const cardConv = (card.conversation || conversation) as ConversationKey;
+						const move = (delta: -1 | 1) => {
+							if (!plain) return;
+							const target = idx + delta;
+							if (target < 0 || target >= cards.length) return;
+							const ids = cards.map((c) => c.id);
+							const [moved] = ids.splice(idx, 1);
+							ids.splice(target, 0, moved!);
+							void overlap((ctx) => plain.reorderPinned({ ids }, ctx)).then(() => fetchPinned());
+						};
 						return (
 							<CardSurface
 								alert={card.alert}
@@ -200,6 +209,8 @@ function PinnedCardsPaneView({ session, conversation }: SidePartProps<undefined>
 									if (!plain) return;
 									void overlap((ctx) => plain.ackAlert({ id: card.id }, ctx)).then(() => fetchPinned());
 								}}
+								onMoveDown={cards.length > 1 && idx < cards.length - 1 ? () => move(1) : undefined}
+								onMoveUp={cards.length > 1 && idx > 0 ? () => move(-1) : undefined}
 								onPersistState={(patch) => {
 									if (!plain) return;
 									void overlap((ctx) => plain.setUserState({ id: card.id, state: patch }, ctx));

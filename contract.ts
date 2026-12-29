@@ -91,7 +91,7 @@ const AlertIntervalSec = int({ min: MIN_ALERT_INTERVAL_SEC, max: MAX_ALERT_INTER
  * pending user-edits notice for the worker prompt, and typed card persistence methods.
  */
 export const SessionGenui = genuiPlugin.remote("session", {
-	version: 3,
+	version: 4,
 	params: { session: SessionId },
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -152,6 +152,7 @@ export const SessionGenui = genuiPlugin.remote("session", {
 			}),
 			StoredCard,
 		),
+		reorderPinned: method(obj({ ids: arr(CardId) }), arr(StoredCard)),
 		reportAlertState: method(
 			obj({ id: CardId, matched: bool(), lastError: opt(nullable(str())) }),
 			nullable(StoredCard),

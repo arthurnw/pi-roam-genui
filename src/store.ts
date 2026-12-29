@@ -371,6 +371,31 @@ export class GenuiStore {
 		return this.getCard(sessionId, id);
 	}
 
+	reorderPinned(sessionId: string, orderedIds: readonly string[]): StoredCard[] {
+		const current = this.listCards(sessionId, { pinnedOnly: true });
+		if (current.length === 0) return [];
+		const currentIds = new Set(current.map((c) => c.id));
+		const nextOrder: string[] = [];
+		const seen = new Set<string>();
+		for (const id of orderedIds) {
+			if (currentIds.has(id) && !seen.has(id)) {
+				seen.add(id);
+				nextOrder.push(id);
+			}
+		}
+		for (const card of current) {
+			if (!seen.has(card.id)) nextOrder.push(card.id);
+		}
+		const now = new Date().toISOString();
+		const stmt = this.#db.prepare(
+			"UPDATE genui_cards SET pin_order = ?, updated_at = ? WHERE session_id = ? AND id = ? AND pinned = 1",
+		);
+		for (let i = 0; i < nextOrder.length; i++) {
+			stmt.run(i, now, sessionId, nextOrder[i]!);
+		}
+		return this.listCards(sessionId, { pinnedOnly: true });
+	}
+
 	/**
 	 * Edge-triggered alert state update:
 	 * - false -> true: fires alert (active = true, acked = false, firedAt = now)

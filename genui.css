@@ -124,9 +124,14 @@
 		color 120ms ease;
 }
 
-.anw-genui-toolbar-btn:hover {
+.anw-genui-toolbar-btn:hover:not(:disabled) {
 	background: var(--semantic-color-background-fill-ghost-neutral-hover);
 	color: var(--semantic-color-text-primary);
+}
+
+.anw-genui-toolbar-btn:disabled {
+	opacity: 0.35;
+	cursor: not-allowed;
 }
 
 .anw-genui-toolbar-btn:focus-visible,

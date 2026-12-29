@@ -28,6 +28,7 @@
 		"@openuidev/intelligent-ui-library": "0.0.8",
 		"@openuidev/react-components": "0.0.9",
 		"@openuidev/react-lang": "1.4.3",
+		"@testing-library/dom": "^10.4.2",
 		"@types/node": "22.19.19",
 		"esbuild": "0.28.2",
 		"typescript": "7.1.1-rc"
@@ -36,6 +37,7 @@
 		"build:openui": "node scripts/build-openui.mjs",
 		"format": "biome check --write .",
 		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
-		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"test/*.test.ts\""
+		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"test/*.test.ts\"",
+		"test:page": "node scripts/test-page.mjs \"test/*.test.tsx\""
 	}
 }

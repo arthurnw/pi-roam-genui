@@ -171,6 +171,12 @@ export default defineFacet((host, self) => {
 					return card;
 				},
 
+				reorderPinned: async ({ ids }) => {
+					const cards = store.reorderPinned(session, ids);
+					notify(session, "user", null);
+					return cards;
+				},
+
 				reportAlertState: async ({ id, matched, lastError }) => {
 					const res = store.reportAlertState(session, id, matched, lastError ?? null);
 					if (!res) return null;

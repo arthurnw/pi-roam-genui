@@ -10,6 +10,8 @@ import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { ChangesPaneToken } from "@earendil-works/pi-roam/v1/web/vcs";
 import {
 	AlertTriangle,
+	ArrowDown,
+	ArrowUp,
 	Bell,
 	BellOff,
 	BellRing,
@@ -151,6 +153,8 @@ export type CardSurfaceProps = {
 	readonly onTogglePin: (nextPinned: boolean) => void;
 	readonly onDismissAlert?: () => void;
 	readonly onClearAlert?: () => void;
+	readonly onMoveUp?: () => void;
+	readonly onMoveDown?: () => void;
 };
 
 function CardSurfaceInner(props: CardSurfaceProps) {
@@ -168,6 +172,8 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 		onTogglePin,
 		onDismissAlert,
 		onClearAlert,
+		onMoveUp,
+		onMoveDown,
 	} = props;
 
 	const { overlap } = useAction();
@@ -391,6 +397,28 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 						) : null}
 					</div>
 					<div className="anw-genui-card-tools">
+						{surface === "pinned" && (onMoveUp || onMoveDown) ? (
+							<>
+								<button
+									className="anw-genui-toolbar-btn"
+									disabled={!onMoveUp}
+									onClick={onMoveUp}
+									title="Move card up"
+									type="button"
+								>
+									<ArrowUp size={13} />
+								</button>
+								<button
+									className="anw-genui-toolbar-btn"
+									disabled={!onMoveDown}
+									onClick={onMoveDown}
+									title="Move card down"
+									type="button"
+								>
+									<ArrowDown size={13} />
+								</button>
+							</>
+						) : null}
 						{!showSource && !collapsed && !foldedSubmitted && queryControl.refresh ? (
 							<button
 								className="anw-genui-toolbar-btn"
