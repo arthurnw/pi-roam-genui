@@ -4,11 +4,12 @@
 import { DEV_COMPONENT_SPECS } from "./dev-specs.ts";
 
 export const PROMPT_SUMMARY = `## GenUI (anw__genui__tools)
-Use interactive OpenUI cards when structured visuals beat prose (Mermaid diagrams, diffs, test/acceptance reports, weighted decisions, live git/session/file dashboards, calculators, charts, forms, code tours).
+Use interactive OpenUI cards when structured visuals beat prose (Mermaid diagrams, diffs, test/acceptance reports, quick \`Choices\` or weighted \`Decision\`, live git/file/session/terminal dashboards, \`Tabs\`/\`Accordion\`/\`Stat\`/\`KeyValue\`/\`Json\`, \`LocalMedia\`, forms, code tours).
 - Inline cards appear right in the chat (\`draw\`); pinned cards live in the session's **Pinned Cards** pane (\`pin\` or \`draw({ pin: true })\`) — use pins sparingly for live monitors (e.g. CI, git status, active plan).
 - Call \`guide({ parts: [...] })\` first for component signatures, dev components, and live \`Query()\` syntax.
 - For architecture, dataflow, sequence, or state diagrams, use \`Mermaid(chart, title?)\` — NEVER fake flowcharts by stacking \`Card\`s with \`↓\` text arrows.
 - Keep layouts compact and scannable: avoid unnecessary nested \`Card\`-inside-\`Card\` wrapping, and omit \`padding\`/\`gap\` (or use small 4px-step numbers like \`2\`–\`3\`, never pixel counts like \`12\` or \`16\`).
+- Never collect passwords, API keys, or tokens in GenUI forms.
 - All card state is server-backed across devices; you can update cards in place (\`update\`) and read user edits (\`read\` / \`list\`).
 - Keep short answers in plain text. After calling \`draw\`, don't repeat the card's full content in prose.`;
 
@@ -73,6 +74,32 @@ const PARTS: Record<string, string> = {
     root = Col([diagram])
     diagram = Mermaid("flowchart TD\\n  A[Plugins] -->|contribute| B[Chord Registry]\\n  B -->|compose| C[Unified Rail]", "Registry flow")`,
 
+	LocalMedia: `LocalMedia(path, caption?, alt?, kind?: "image" | "video")
+  Safe local workspace or uploads image/video viewer served via Pi Files with lightbox preview for images.
+  External URLs (http/https/data) are blocked — pass a relative or absolute local file path.`,
+
+	Choices: `Choices(title?, options, multi?, submitLabel?, note?)
+  Lightweight quick-pick single-or-multi choice card (simpler than weighted Decision) with Send and Add-to-draft buttons.
+  options: ["Fast", "Thorough"] OR [{ id?, label, description?, badge?, recommended? }]`,
+
+	SessionCard: `SessionCard(sessionId, title?, note?, status?, model?, folder?)
+  Live sibling-session status card reading server Workspace metadata (never wakes idle workers) with Open navigation.`,
+
+	Tabs: `Tabs(items, defaultTab?, title?)
+  Compact tabbed container. items: [{ id?, label, badge?, content }] (content may be text or any OpenUI component).`,
+
+	Accordion: `Accordion(items, multiple?)
+  Collapsible disclosure sections. items: [{ id?, title, badge?, content, open? }] (content may be text or any OpenUI component).`,
+
+	Stat: `Stat(label, value, delta?, trend?: "up"|"down"|"flat", sparkline?: [number], note?)
+  Compact KPI/metric tile with optional delta badge, trend icon, and inline SVG sparkline. Pair with Grid([stat1, stat2, ...]).`,
+
+	KeyValue: `KeyValue(items, title?, columns?: 1 | 2)
+  Compact metadata key/value grid. items: [{ key, value, badge?, mono?, copyable? }]`,
+
+	Json: `Json(data, title?, collapsed?, maxDepth?)
+  Collapsible syntax-tinted JSON tree viewer with one-click Copy JSON.`,
+
 	// Live host data queries
 	Query: `### Live Host Data via OpenUI Query()
 Syntax: \`ident = Query(toolName, args, defaults, refreshIntervalSec?)\` (plain identifier, NEVER \`$ident\`).
@@ -85,6 +112,8 @@ Supported tools (all permission-scoped to this session):
    Returns: \`{ ok, path, size, text, data, error? }\`
 3. \`Query("session", {}, { model: "", location: "", mainStatus: "idle", subagents: [], totalCost: 0, totalTokens: 0 }, 5)\`
    Returns live session model, folder, main run status, active subagents (\`[{ name, status, model }]\`), and session spend/tokens.
+4. \`Query("terminal", { window?: number | string, tailLines?: number, includeOutput?: boolean }, { ok: false, windows: [], activeWindow: null, output: "" }, 5)\`
+   Reads live session terminals and optional ANSI-stripped snapshot output (default last 40 lines). Opt-in only; never wakes idle workers.
 
 ### Pinned Card Alerts (\`alertWhen\`)
 Pass \`alertWhen\`, optional \`alertMessage\`, and \`alertIntervalSec\` (default 15s) to \`pin\`, \`draw({ pin: true })\`, or \`update\`.

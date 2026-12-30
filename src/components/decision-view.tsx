@@ -1,5 +1,6 @@
 // Interactive weighted decision matrix with live server-persisted weight sliders.
 
+import { Button } from "@earendil-works/elanor-react";
 import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { DecisionProps } from "../openui/dev-specs.ts";
@@ -153,23 +154,26 @@ export function DecisionView({ title, criteria, options, submitLabel }: Decision
 						) : null}
 
 						<div className="anw-genui-decision-foot">
-							<button
-								className={`anw-genui-action-btn ${rankIdx === 0 ? "is-primary" : ""}`}
+							<Button
+								density="compact"
 								disabled={sendingId !== null}
+								hierarchy={rankIdx === 0 ? "primary" : "secondary"}
 								onClick={() => void chooseOption(opt.label, opt.id, score)}
+								pending={sendingId === opt.id}
 								type="button"
 							>
 								{sendingId === opt.id ? "Sending…" : `${submitLabel ?? "Choose"} ${opt.label}`}
-							</button>
+							</Button>
 							{host.addToDraft ? (
-								<button
-									className="anw-genui-action-btn-secondary"
+								<Button
+									density="compact"
 									disabled={sendingId !== null}
+									hierarchy="tertiary"
 									onClick={() => draftOption(opt.label, score)}
 									type="button"
 								>
 									Add to draft
-								</button>
+								</Button>
 							) : null}
 						</div>
 					</div>

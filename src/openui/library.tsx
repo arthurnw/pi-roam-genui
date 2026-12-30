@@ -1,15 +1,19 @@
 // Direct-DOM OpenUI library for anw.genui:
-// Extends @openuidev/intelligent-ui-library with our 7 dev-native React components
+// Extends @openuidev/intelligent-ui-library with our 16 dev-native & dashboard React components
 // and 3 Pi Roam host actions, removing unsafe arbitrary-HTML/external-media components.
 
 import { type ComponentType, createElement } from "react";
 import { AcceptanceView } from "../components/acceptance-view.tsx";
+import { ChoicesView } from "../components/choices-view.tsx";
 import { CodeTourView } from "../components/code-tour-view.tsx";
+import { AccordionView, JsonView, KeyValueView, StatView, TabsView } from "../components/dashboard-views.tsx";
 import { DecisionView } from "../components/decision-view.tsx";
 import { DiffView } from "../components/diff-view.tsx";
 import { GitChangesView } from "../components/git-changes-view.tsx";
+import { LocalMediaView } from "../components/local-media-view.tsx";
 import { MermaidView } from "../components/mermaid-view.tsx";
 import { PlanView } from "../components/plan-view.tsx";
+import { SessionCardView } from "../components/session-card-view.tsx";
 import { TestsView } from "../components/tests-view.tsx";
 import { baseOpenuiLibrary, defineAction, defineComponent } from "../generated/openui-web.js";
 import {
@@ -29,15 +33,32 @@ const DEV_COMPONENT_VIEWS: Record<DevComponentName, ComponentType<never>> = {
 	Plan: PlanView,
 	CodeTour: CodeTourView,
 	Mermaid: MermaidView,
+	LocalMedia: LocalMediaView,
+	Choices: ChoicesView,
+	SessionCard: SessionCardView,
+	Tabs: TabsView,
+	Accordion: AccordionView,
+	Stat: StatView,
+	KeyValue: KeyValueView,
+	Json: JsonView,
 };
+
+const CHILD_RENDER_COMPONENTS = new Set<DevComponentName>(["Tabs", "Accordion"]);
 
 const devComponents = DEV_COMPONENT_SPECS.map((spec) => {
 	const View = DEV_COMPONENT_VIEWS[spec.name] as ComponentType<Record<string, unknown>>;
+	const passesRenderNode = CHILD_RENDER_COMPONENTS.has(spec.name);
 	return defineComponent({
 		name: spec.name,
 		props: spec.props,
 		description: spec.description,
-		component: ({ props }) => createElement(View, props as Record<string, unknown>),
+		component: ({ props, renderNode }) =>
+			createElement(
+				View,
+				passesRenderNode
+					? { ...(props as Record<string, unknown>), renderNode }
+					: (props as Record<string, unknown>),
+			),
 	});
 });
 

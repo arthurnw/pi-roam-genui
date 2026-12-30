@@ -6,14 +6,26 @@ import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { AcceptanceView } from "../src/components/acceptance-view.tsx";
+import { ChoicesView } from "../src/components/choices-view.tsx";
 import { CodeTourView } from "../src/components/code-tour-view.tsx";
+import {
+	AccordionView,
+	buildSparklinePoints,
+	JsonView,
+	KeyValueView,
+	StatView,
+	TabsView,
+} from "../src/components/dashboard-views.tsx";
 import { DecisionView } from "../src/components/decision-view.tsx";
 import { DiffView } from "../src/components/diff-view.tsx";
 import { GitChangesView } from "../src/components/git-changes-view.tsx";
+import { inferLocalMediaKind, isSafeLocalMediaPath, LocalMediaView } from "../src/components/local-media-view.tsx";
 import { type GenuiMermaidApi, MermaidView } from "../src/components/mermaid-view.tsx";
 import { PlanView } from "../src/components/plan-view.tsx";
+import { SessionCardView } from "../src/components/session-card-view.tsx";
 import { TestsView } from "../src/components/tests-view.tsx";
 import { GenuiHostContext, type GenuiHostContextValue } from "../src/web/host-context.tsx";
+import { stripAnsi } from "../src/web/live-tools.ts";
 
 function makeMockHost(overrides: Partial<GenuiHostContextValue> = {}) {
 	const calls = {
@@ -234,6 +246,129 @@ describe("anw.genui dev components (browser)", () => {
 		const copyBtns = page.screen.getAllByLabelText("Copy Mermaid source");
 		await page.user.click(copyBtns[0]!);
 		assert.equal(copied[0], "flowchart TD\n  A[Plugins] --> B[Registry]");
+
+		assert.equal(page.errors.length, 0);
+	});
+
+	it("renders P1 components (Choices, LocalMedia, SessionCard, Tabs, Accordion, Stat, KeyValue, Json)", async () => {
+		const page = await componentPage();
+		const drafts: string[] = [];
+		const openedSessions: string[] = [];
+		const copied: string[] = [];
+		const { host, calls } = makeMockHost({
+			addToDraft: (text) => {
+				drafts.push(text);
+				return true;
+			},
+			openSession: (id) => {
+				openedSessions.push(id);
+			},
+			readFileDownloadUrl: async () => "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
+			copyText: async (text) => {
+				copied.push(text);
+				return true;
+			},
+		});
+
+		// Verify pure helpers
+		assert.equal(isSafeLocalMediaPath("uploads/shot.png"), true);
+		assert.equal(isSafeLocalMediaPath("https://evil.example/a.png"), false);
+		assert.equal(inferLocalMediaKind("demo.mp4"), "video");
+		assert.equal(inferLocalMediaKind("shot.webp"), "image");
+		assert.equal(stripAnsi("\u001b[32mPASS\u001b[0m tests\r\n"), "PASS tests\n");
+		assert.ok(buildSparklinePoints([10, 20, 15]).split(" ").length === 3);
+
+		page.render(
+			<GenuiHostContext.Provider value={host}>
+				<div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+					<ChoicesView
+						multi
+						options={[
+							{ id: "a", label: "Run lint", recommended: true },
+							{ id: "b", label: "Run tests", description: "Unit + Chromium" },
+						]}
+						title="Next checks"
+					/>
+					<LocalMediaView caption="Build screenshot" path="uploads/demo.png" />
+					<LocalMediaView path="https://evil.example/bad.png" />
+					<SessionCardView
+						folder="/Users/anw/code/demo"
+						model="claude-sonnet"
+						note="Running P1 verification"
+						sessionId="sess-123"
+						status="busy"
+						title="Sibling Worker"
+					/>
+					<TabsView
+						items={[
+							{ id: "t1", label: "Overview", badge: "1", content: "Overview content" },
+							{ id: "t2", label: "Logs", content: "Logs content" },
+						]}
+						title="Report"
+					/>
+					<AccordionView
+						items={[
+							{ id: "a1", title: "Section One", content: "Hidden body", open: false },
+							{ id: "a2", title: "Section Two", content: "Visible body", open: true },
+						]}
+					/>
+					<StatView
+						delta="-59%"
+						label="Bundle size"
+						sparkline={[2605, 1600, 1056]}
+						trend="down"
+						value="1,056 KB"
+					/>
+					<KeyValueView
+						columns={2}
+						items={[{ key: "Branch", value: "main", mono: true, copyable: true }]}
+						title="Metadata"
+					/>
+					<JsonView data={{ ok: true, nested: { count: 4 } }} title="Payload" />
+				</div>
+			</GenuiHostContext.Provider>,
+		);
+
+		assert.ok(await page.screen.findByText("Next checks"));
+		assert.ok(await page.screen.findByText("Build screenshot"));
+		assert.ok(await page.screen.findByText(/LocalMedia only accepts workspace or uploads file paths/));
+		assert.ok(await page.screen.findByText("Sibling Worker"));
+		assert.ok(await page.screen.findByText("Overview content"));
+		assert.ok(await page.screen.findByText("Visible body"));
+		assert.ok(await page.screen.findByText("1,056 KB"));
+		assert.ok(await page.screen.findByText("Metadata"));
+
+		// Choices multi-select: pick both, test Add to draft and Send
+		await page.user.click(page.screen.getByText("Run lint"));
+		await page.user.click(page.screen.getByText("Run tests"));
+		await page.user.click(page.screen.getByText("Add to draft"));
+		assert.equal(drafts[0], "Next checks: Run lint, Run tests");
+		await page.user.click(page.screen.getByText("Send (2)"));
+		assert.equal(calls.sentMessages[0], "Next checks: Run lint, Run tests");
+
+		// LocalMedia lightbox open & close
+		await page.user.click(page.screen.getByLabelText("Open image lightbox"));
+		assert.ok(await page.screen.findByRole("dialog"));
+		await page.user.click(page.screen.getByLabelText("Close preview"));
+		assert.equal(page.screen.queryByRole("dialog"), null);
+
+		// SessionCard Open navigation
+		await page.user.click(page.screen.getByText("Open"));
+		assert.deepEqual(openedSessions, ["sess-123"]);
+
+		// Tabs switch
+		await page.user.click(page.screen.getByText("Logs"));
+		assert.ok(await page.screen.findByText("Logs content"));
+
+		// Accordion toggle
+		await page.user.click(page.screen.getByText("Section One"));
+		assert.ok(await page.screen.findByText("Hidden body"));
+
+		// KeyValue copy & Json copy
+		await page.user.click(page.screen.getByLabelText("Copy Branch"));
+		await page.user.click(page.screen.getByLabelText("Copy JSON"));
+		assert.equal(copied[0], "main");
+		assert.match(copied[1]!, /"count": 4/);
 
 		assert.equal(page.errors.length, 0);
 	});

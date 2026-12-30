@@ -70,7 +70,7 @@ function genuiTools(session: SessionId) {
 		guide: defineTool({
 			name: agentTool(GenuiToolsKind.name, "guide"),
 			description:
-				"Read OpenUI Lang syntax, dev-native component signatures (Diff, Tests, Acceptance, Decision, GitChanges, Plan, CodeTour, Mermaid), expression helpers (lists, stats, dates, text), and live Query('git'|'file'|'session') docs. Pass `parts` to fetch specific parts; omit for the index and basics.",
+				"Read OpenUI Lang syntax, dev-native & dashboard component signatures (Diff, Tests, Acceptance, Decision, Choices, GitChanges, Plan, CodeTour, Mermaid, LocalMedia, SessionCard, Tabs, Accordion, Stat, KeyValue, Json), expression helpers (lists, stats, dates, text), and live Query('git'|'file'|'session'|'terminal') docs. Pass `parts` to fetch specific parts; omit for the index and basics.",
 			parameters: obj({
 				parts: opt(arr(str({ min: 1, max: 64 }))),
 			}),

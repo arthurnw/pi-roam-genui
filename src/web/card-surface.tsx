@@ -4,8 +4,10 @@
 import { type SessionId, uuidv7 } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation } from "@earendil-works/pi-roam/v1/sessions";
-import { useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
+import type { TerminalId } from "@earendil-works/pi-roam/v1/terminals";
+import { navigate, useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
 import { FileLinkingContext, FileLinks } from "@earendil-works/pi-roam/v1/web/files";
+import { TerminalsPane } from "@earendil-works/pi-roam/v1/web/terminals";
 import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { ChangesPaneToken } from "@earendil-works/pi-roam/v1/web/vcs";
 import {
@@ -142,12 +144,17 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 	const liveToolNeeds = useMemo(
 		() => ({
 			needVcs: queries.some((q) => q.tool === "git") || /\bDiff\s*\(/.test(source),
-			needFiles: queries.some((q) => q.tool === "file") || /\bCodeTour\s*\(/.test(source),
+			needFiles: queries.some((q) => q.tool === "file") || /\b(?:CodeTour|LocalMedia)\s*\(/.test(source),
 			needSession: queries.some((q) => q.tool === "session"),
+			needTerminal: queries.some((q) => q.tool === "terminal"),
 		}),
 		[queries, source],
 	);
-	const { toolProvider, readFileText, readVcsPatch } = useLiveHostTools(session, conversation, liveToolNeeds);
+	const { toolProvider, readFileText, readFileDownloadUrl, readVcsPatch } = useLiveHostTools(
+		session,
+		conversation,
+		liveToolNeeds,
+	);
 	const convHold = useHeld(AgentConversation, { session, conversation }, NO_MEMBERS);
 
 	const [showSource, setShowSource] = useState(false);
@@ -226,6 +233,17 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 	const openChanges = useCallback(() => {
 		side?.open(ChangesPaneToken, conversation);
 	}, [side, conversation]);
+
+	const openTerminal = useCallback(
+		(terminalId?: string) => {
+			side?.open(TerminalsPane, terminalId as TerminalId | undefined);
+		},
+		[side],
+	);
+
+	const openSession = useCallback((sessionId: string) => {
+		navigate(`/at/w/${encodeURIComponent(sessionId)}`);
+	}, []);
 
 	const copyText = useCallback(async (text: string): Promise<boolean> => {
 		try {
@@ -323,7 +341,10 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 			mergeCardState: schedulePersist,
 			openFile,
 			openChanges,
+			openTerminal,
+			openSession,
 			readFileText,
+			readFileDownloadUrl,
 			readVcsPatch,
 			sendToAgent,
 			addToDraft: composerAvailable ? addToDraft : undefined,
@@ -338,7 +359,10 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 			schedulePersist,
 			openFile,
 			openChanges,
+			openTerminal,
+			openSession,
 			readFileText,
+			readFileDownloadUrl,
 			readVcsPatch,
 			sendToAgent,
 			composerAvailable,

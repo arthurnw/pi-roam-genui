@@ -172,6 +172,30 @@
 		},
 		"Mermaid": {
 			"$ref": "#/$defs/Mermaid"
+		},
+		"LocalMedia": {
+			"$ref": "#/$defs/LocalMedia"
+		},
+		"Choices": {
+			"$ref": "#/$defs/Choices"
+		},
+		"SessionCard": {
+			"$ref": "#/$defs/SessionCard"
+		},
+		"Tabs": {
+			"$ref": "#/$defs/Tabs"
+		},
+		"Accordion": {
+			"$ref": "#/$defs/Accordion"
+		},
+		"Stat": {
+			"$ref": "#/$defs/Stat"
+		},
+		"KeyValue": {
+			"$ref": "#/$defs/KeyValue"
+		},
+		"Json": {
+			"$ref": "#/$defs/Json"
 		}
 	},
 	"required": [
@@ -231,7 +255,15 @@
 		"GitChanges",
 		"Plan",
 		"CodeTour",
-		"Mermaid"
+		"Mermaid",
+		"LocalMedia",
+		"Choices",
+		"SessionCard",
+		"Tabs",
+		"Accordion",
+		"Stat",
+		"KeyValue",
+		"Json"
 	],
 	"additionalProperties": false,
 	"$defs": {
@@ -2295,6 +2327,317 @@
 			],
 			"additionalProperties": false,
 			"description": "Native theme-aware Mermaid SVG diagram (flowchart, sequence, state, ER, class) with crisp connectors, zoom, and scroll."
+		},
+		"LocalMedia": {
+			"type": "object",
+			"properties": {
+				"path": {
+					"type": "string"
+				},
+				"caption": {
+					"type": "string"
+				},
+				"alt": {
+					"type": "string"
+				},
+				"kind": {
+					"type": "string",
+					"enum": [
+						"image",
+						"video"
+					]
+				}
+			},
+			"required": [
+				"path"
+			],
+			"additionalProperties": false,
+			"description": "Safe local workspace/uploads image or video viewer via Pi Files with lightbox preview."
+		},
+		"Choices": {
+			"type": "object",
+			"properties": {
+				"title": {
+					"type": "string"
+				},
+				"options": {
+					"type": "array",
+					"items": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "object",
+								"properties": {
+									"id": {
+										"type": "string"
+									},
+									"label": {
+										"type": "string"
+									},
+									"description": {
+										"type": "string"
+									},
+									"badge": {
+										"type": "string"
+									},
+									"recommended": {
+										"type": "boolean"
+									}
+								},
+								"required": [
+									"label"
+								],
+								"additionalProperties": false
+							}
+						]
+					}
+				},
+				"multi": {
+					"type": "boolean"
+				},
+				"submitLabel": {
+					"type": "string"
+				},
+				"note": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"options"
+			],
+			"additionalProperties": false,
+			"description": "Lightweight quick-pick single-or-multi choice card with Send and Add-to-draft actions."
+		},
+		"SessionCard": {
+			"type": "object",
+			"properties": {
+				"sessionId": {
+					"type": "string"
+				},
+				"title": {
+					"type": "string"
+				},
+				"note": {
+					"type": "string"
+				},
+				"status": {
+					"type": "string",
+					"enum": [
+						"idle",
+						"busy",
+						"failed",
+						"stopped"
+					]
+				},
+				"model": {
+					"type": "string"
+				},
+				"folder": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"sessionId"
+			],
+			"additionalProperties": false,
+			"description": "Live sibling-session status card with run state, busy count, and click-to-open navigation."
+		},
+		"Tabs": {
+			"type": "object",
+			"properties": {
+				"items": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": "string"
+							},
+							"label": {
+								"type": "string"
+							},
+							"badge": {
+								"type": "string"
+							},
+							"content": {}
+						},
+						"required": [
+							"label",
+							"content"
+						],
+						"additionalProperties": false
+					}
+				},
+				"defaultTab": {
+					"type": "string"
+				},
+				"title": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"items"
+			],
+			"additionalProperties": false,
+			"description": "Compact tabbed container supporting nested OpenUI components or text panels."
+		},
+		"Accordion": {
+			"type": "object",
+			"properties": {
+				"items": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": "string"
+							},
+							"title": {
+								"type": "string"
+							},
+							"badge": {
+								"type": "string"
+							},
+							"content": {},
+							"open": {
+								"type": "boolean"
+							}
+						},
+						"required": [
+							"title",
+							"content"
+						],
+						"additionalProperties": false
+					}
+				},
+				"multiple": {
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"items"
+			],
+			"additionalProperties": false,
+			"description": "Collapsible disclosure sections supporting nested OpenUI components or text."
+		},
+		"Stat": {
+			"type": "object",
+			"properties": {
+				"label": {
+					"type": "string"
+				},
+				"value": {
+					"type": [
+						"string",
+						"number"
+					]
+				},
+				"delta": {
+					"type": "string"
+				},
+				"trend": {
+					"type": "string",
+					"enum": [
+						"up",
+						"down",
+						"flat"
+					]
+				},
+				"sparkline": {
+					"type": "array",
+					"items": {
+						"type": "number"
+					}
+				},
+				"note": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"label",
+				"value"
+			],
+			"additionalProperties": false,
+			"description": "Compact KPI/metric tile with optional delta badge, trend color, and inline SVG sparkline."
+		},
+		"KeyValue": {
+			"type": "object",
+			"properties": {
+				"items": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"key": {
+								"type": "string"
+							},
+							"value": {
+								"type": [
+									"string",
+									"number",
+									"boolean"
+								]
+							},
+							"badge": {
+								"type": "string"
+							},
+							"mono": {
+								"type": "boolean"
+							},
+							"copyable": {
+								"type": "boolean"
+							}
+						},
+						"required": [
+							"key",
+							"value"
+						],
+						"additionalProperties": false
+					}
+				},
+				"title": {
+					"type": "string"
+				},
+				"columns": {
+					"anyOf": [
+						{
+							"type": "number",
+							"const": 1
+						},
+						{
+							"type": "number",
+							"const": 2
+						}
+					]
+				}
+			},
+			"required": [
+				"items"
+			],
+			"additionalProperties": false,
+			"description": "Compact 1- or 2-column metadata key/value grid with optional monospace and copy buttons."
+		},
+		"Json": {
+			"type": "object",
+			"properties": {
+				"data": {},
+				"title": {
+					"type": "string"
+				},
+				"collapsed": {
+					"type": "boolean"
+				},
+				"maxDepth": {
+					"type": "number"
+				}
+			},
+			"required": [
+				"data"
+			],
+			"additionalProperties": false,
+			"description": "Collapsible syntax-tinted JSON viewer with one-click copy."
 		}
 	},
 	"functions": {

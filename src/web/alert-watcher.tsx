@@ -185,14 +185,16 @@ function PinnedAlertPoller({
 		let needVcs = false;
 		let needFiles = false;
 		let needSession = false;
+		let needTerminal = false;
 		for (const card of alertCards) {
 			for (const q of extractQueryStatements(card.source)) {
 				if (q.tool === "git") needVcs = true;
 				else if (q.tool === "file") needFiles = true;
 				else if (q.tool === "session") needSession = true;
+				else if (q.tool === "terminal") needTerminal = true;
 			}
 		}
-		return { needVcs, needFiles, needSession };
+		return { needVcs, needFiles, needSession, needTerminal };
 	}, [alertCards]);
 	const { toolProvider } = useLiveHostTools(session, conversation, liveToolNeeds);
 

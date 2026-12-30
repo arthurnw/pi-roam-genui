@@ -69,7 +69,10 @@ body = Text("Details")`;
 
 	it("builds on-demand guide for requested parts including Mermaid and density rules", () => {
 		const index = buildGuide();
-		assert.match(index, /Diff, Tests, Acceptance, Decision, GitChanges, Plan, CodeTour, Mermaid, Query/);
+		assert.match(
+			index,
+			/Diff, Tests, Acceptance, Decision, GitChanges, Plan, CodeTour, Mermaid, LocalMedia, Choices, SessionCard, Tabs, Accordion, Stat, KeyValue, Json, Query/,
+		);
 		assert.match(index, /4px steps/);
 		assert.match(index, /Mermaid\(chart, title\?\)/);
 		const detail = buildGuide(["Decision", "Mermaid", "Query"]);
@@ -159,5 +162,36 @@ $branch = "main"`);
 		const repeat = buildGuide(["Mermaid"], { includeBasics: false });
 		assert.doesNotMatch(repeat, /### OpenUI Lang basics/);
 		assert.match(repeat, /Mermaid\(chart, title\?\)/);
+	});
+
+	it("validates all P1 components (LocalMedia, Choices, SessionCard, Tabs, Accordion, Stat, KeyValue, Json) and Query('terminal')", () => {
+		const program = `root = Col([media, pick, sess, tabs, acc, stat, kv, js, termOut])
+t = Query("terminal", {window: 1, tailLines: 20}, {ok: false, windows: [], activeWindow: null, output: ""}, 5)
+media = LocalMedia("screenshots/demo.png", "Latest build")
+pick = Choices("Deploy mode", [{id: "fast", label: "Fast", recommended: true}, "Canary"], false)
+sess = SessionCard("01a2be86-fc0b-70dd-a0d1-ffa53fde71e0", "Worker thread", "Running tests", "busy")
+tabs = Tabs([{label: "Summary", badge: "2", content: "All green"}, {label: "Raw", content: "ok"}])
+acc = Accordion([{title: "Details", content: "Expanded info", open: true}])
+stat = Stat("Bundle size", "1,056 KB", "-59%", "down", [2605, 1800, 1056])
+kv = KeyValue([{key: "Branch", value: "main", mono: true, copyable: true}], "Env", 2)
+js = Json({ok: true, count: 3}, "Payload")
+termOut = Code(t.output, "text")`;
+
+		const res = validateCardSource(program);
+		assert.equal(res.ok, true, res.ok ? "" : res.errors.join("\n"));
+		if (res.ok) {
+			assert.deepEqual([...res.queries], ["terminal"]);
+		}
+
+		const p1Guide = buildGuide(
+			["LocalMedia", "Choices", "SessionCard", "Tabs", "Accordion", "Stat", "KeyValue", "Json", "Query"],
+			{
+				includeBasics: false,
+			},
+		);
+		assert.match(p1Guide, /LocalMedia\(path/);
+		assert.match(p1Guide, /Choices\(title\?/);
+		assert.match(p1Guide, /SessionCard\(sessionId/);
+		assert.match(p1Guide, /Query\("terminal"/);
 	});
 });

@@ -7,7 +7,7 @@ import { z } from "zod/v4";
 export const REMOVED_OPENUI_COMPONENTS = ["HtmlView", "Image", "YouTube"] as const;
 
 /** Allowed live host data query names for OpenUI `Query(toolName, args, defaults, refreshInterval?)`. */
-export const LIVE_QUERY_TOOLS = ["git", "file", "session"] as const;
+export const LIVE_QUERY_TOOLS = ["git", "file", "session", "terminal"] as const;
 export type LiveQueryTool = (typeof LIVE_QUERY_TOOLS)[number];
 
 /** Dev-native component prop schemas — single source of truth for validation, prompt docs, and React props. */
@@ -130,6 +130,97 @@ export const MermaidPropsSchema = z.object({
 	title: z.string().optional(),
 });
 
+export const LocalMediaPropsSchema = z.object({
+	path: z.string(),
+	caption: z.string().optional(),
+	alt: z.string().optional(),
+	kind: z.enum(["image", "video"]).optional(),
+});
+
+export const ChoiceOptionSchema = z.union([
+	z.string(),
+	z.object({
+		id: z.string().optional(),
+		label: z.string(),
+		description: z.string().optional(),
+		badge: z.string().optional(),
+		recommended: z.boolean().optional(),
+	}),
+]);
+
+export const ChoicesPropsSchema = z.object({
+	title: z.string().optional(),
+	options: z.array(ChoiceOptionSchema),
+	multi: z.boolean().optional(),
+	submitLabel: z.string().optional(),
+	note: z.string().optional(),
+});
+
+export const SessionCardPropsSchema = z.object({
+	sessionId: z.string(),
+	title: z.string().optional(),
+	note: z.string().optional(),
+	status: z.enum(["idle", "busy", "failed", "stopped"]).optional(),
+	model: z.string().optional(),
+	folder: z.string().optional(),
+});
+
+export const TabItemSchema = z.object({
+	id: z.string().optional(),
+	label: z.string(),
+	badge: z.string().optional(),
+	content: z.any(),
+});
+
+export const TabsPropsSchema = z.object({
+	items: z.array(TabItemSchema),
+	defaultTab: z.string().optional(),
+	title: z.string().optional(),
+});
+
+export const AccordionItemSchema = z.object({
+	id: z.string().optional(),
+	title: z.string(),
+	badge: z.string().optional(),
+	content: z.any(),
+	open: z.boolean().optional(),
+});
+
+export const AccordionPropsSchema = z.object({
+	items: z.array(AccordionItemSchema),
+	multiple: z.boolean().optional(),
+});
+
+export const StatPropsSchema = z.object({
+	label: z.string(),
+	value: z.union([z.string(), z.number()]),
+	delta: z.string().optional(),
+	trend: z.enum(["up", "down", "flat"]).optional(),
+	sparkline: z.array(z.number()).optional(),
+	note: z.string().optional(),
+});
+
+export const KeyValueItemSchema = z.object({
+	key: z.string(),
+	value: z.union([z.string(), z.number(), z.boolean()]),
+	badge: z.string().optional(),
+	mono: z.boolean().optional(),
+	copyable: z.boolean().optional(),
+});
+
+export const KeyValuePropsSchema = z.object({
+	items: z.array(KeyValueItemSchema),
+	title: z.string().optional(),
+	columns: z.union([z.literal(1), z.literal(2)]).optional(),
+});
+
+export const JsonPropsSchema = z.object({
+	data: z.any(),
+	title: z.string().optional(),
+	collapsed: z.boolean().optional(),
+	maxDepth: z.number().optional(),
+});
+
 /** Custom Pi Roam actions available inside OpenUI Lang cards. */
 export const OpenFileActionSchema = z.object({
 	path: z.string(),
@@ -208,6 +299,46 @@ export const DEV_COMPONENT_SPECS = [
 		description:
 			"Native theme-aware Mermaid SVG diagram (flowchart, sequence, state, ER, class) with crisp connectors, zoom, and scroll.",
 	},
+	{
+		name: "LocalMedia",
+		props: LocalMediaPropsSchema,
+		description: "Safe local workspace/uploads image or video viewer via Pi Files with lightbox preview.",
+	},
+	{
+		name: "Choices",
+		props: ChoicesPropsSchema,
+		description: "Lightweight quick-pick single-or-multi choice card with Send and Add-to-draft actions.",
+	},
+	{
+		name: "SessionCard",
+		props: SessionCardPropsSchema,
+		description: "Live sibling-session status card with run state, busy count, and click-to-open navigation.",
+	},
+	{
+		name: "Tabs",
+		props: TabsPropsSchema,
+		description: "Compact tabbed container supporting nested OpenUI components or text panels.",
+	},
+	{
+		name: "Accordion",
+		props: AccordionPropsSchema,
+		description: "Collapsible disclosure sections supporting nested OpenUI components or text.",
+	},
+	{
+		name: "Stat",
+		props: StatPropsSchema,
+		description: "Compact KPI/metric tile with optional delta badge, trend color, and inline SVG sparkline.",
+	},
+	{
+		name: "KeyValue",
+		props: KeyValuePropsSchema,
+		description: "Compact 1- or 2-column metadata key/value grid with optional monospace and copy buttons.",
+	},
+	{
+		name: "Json",
+		props: JsonPropsSchema,
+		description: "Collapsible syntax-tinted JSON viewer with one-click copy.",
+	},
 ] as const;
 
 export type DevComponentName = (typeof DEV_COMPONENT_SPECS)[number]["name"];
@@ -227,3 +358,15 @@ export type PlanProps = z.infer<typeof PlanPropsSchema>;
 export type CodeTourStep = z.infer<typeof CodeTourStepSchema>;
 export type CodeTourProps = z.infer<typeof CodeTourPropsSchema>;
 export type MermaidProps = z.infer<typeof MermaidPropsSchema>;
+export type LocalMediaProps = z.infer<typeof LocalMediaPropsSchema>;
+export type ChoiceOption = z.infer<typeof ChoiceOptionSchema>;
+export type ChoicesProps = z.infer<typeof ChoicesPropsSchema>;
+export type SessionCardProps = z.infer<typeof SessionCardPropsSchema>;
+export type TabItem = z.infer<typeof TabItemSchema>;
+export type TabsProps = z.infer<typeof TabsPropsSchema>;
+export type AccordionItem = z.infer<typeof AccordionItemSchema>;
+export type AccordionProps = z.infer<typeof AccordionPropsSchema>;
+export type StatProps = z.infer<typeof StatPropsSchema>;
+export type KeyValueItem = z.infer<typeof KeyValueItemSchema>;
+export type KeyValueProps = z.infer<typeof KeyValuePropsSchema>;
+export type JsonProps = z.infer<typeof JsonPropsSchema>;
