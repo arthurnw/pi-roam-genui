@@ -108,17 +108,38 @@ export function currentColorScheme(): "light" | "dark" {
 	return "light";
 }
 
+const schemeListeners = new Set<() => void>();
+let sharedScheme: "light" | "dark" = "light";
+let sharedObserver: MutationObserver | null = null;
+let sharedMq: MediaQueryList | null = null;
+
+function handleSchemeMutation(): void {
+	const next = currentColorScheme();
+	if (next === sharedScheme) return;
+	sharedScheme = next;
+	for (const fn of schemeListeners) fn();
+}
+
 export function subscribeColorScheme(onChange: () => void): () => void {
 	if (typeof document === "undefined") return () => {};
-	const observer = new MutationObserver(onChange);
-	observer.observe(document.documentElement, {
-		attributes: true,
-		attributeFilter: ["data-theme", "data-color-scheme", "class", "style"],
-	});
-	const mq = typeof window !== "undefined" ? window.matchMedia?.("(prefers-color-scheme: dark)") : undefined;
-	mq?.addEventListener("change", onChange);
+	if (schemeListeners.size === 0) {
+		sharedScheme = currentColorScheme();
+		sharedObserver = new MutationObserver(handleSchemeMutation);
+		sharedObserver.observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ["data-theme", "data-color-scheme", "class", "style"],
+		});
+		sharedMq = typeof window !== "undefined" ? (window.matchMedia?.("(prefers-color-scheme: dark)") ?? null) : null;
+		sharedMq?.addEventListener("change", handleSchemeMutation);
+	}
+	schemeListeners.add(onChange);
 	return () => {
-		observer.disconnect();
-		mq?.removeEventListener("change", onChange);
+		schemeListeners.delete(onChange);
+		if (schemeListeners.size === 0) {
+			sharedObserver?.disconnect();
+			sharedObserver = null;
+			sharedMq?.removeEventListener("change", handleSchemeMutation);
+			sharedMq = null;
+		}
 	};
 }

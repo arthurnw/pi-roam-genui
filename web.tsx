@@ -142,25 +142,22 @@ function GenuiTranscriptEntry({ entry, session, conversation }: EntryRendererPro
 	}, [plain, cardId, overlap]);
 
 	return (
-		<>
-			<PinnedAlertWatcher conversation={conversation} session={session} />
-			<CardSurface
-				alert={card?.alert ?? null}
-				cardId={cardId}
-				conversation={conversation}
-				onClearAlert={handleClearAlert}
-				onDismissAlert={handleDismissAlert}
-				onPersistState={handlePersistState}
-				onTogglePin={handleTogglePin}
-				pinned={card?.pinned ?? false}
-				revision={card?.revision ?? 1}
-				serverState={card?.state ?? EMPTY_STATE}
-				session={session}
-				source={card?.source ?? initialSource}
-				surface="inline"
-				title={card?.title ?? initialTitle}
-			/>
-		</>
+		<CardSurface
+			alert={card?.alert ?? null}
+			cardId={cardId}
+			conversation={conversation}
+			onClearAlert={handleClearAlert}
+			onDismissAlert={handleDismissAlert}
+			onPersistState={handlePersistState}
+			onTogglePin={handleTogglePin}
+			pinned={card?.pinned ?? false}
+			revision={card?.revision ?? 1}
+			serverState={card?.state ?? EMPTY_STATE}
+			session={session}
+			source={card?.source ?? initialSource}
+			surface="inline"
+			title={card?.title ?? initialTitle}
+		/>
 	);
 }
 
@@ -250,14 +247,15 @@ function PinnedHeaderButton({
 	const side = useSessionSide();
 	const narrow = useNarrowViewport();
 	const { pinnedCount, alertCount, label } = usePinnedBadge(session);
+	const shouldWatch = pinnedCount > 0 || alertCount > 0;
 
 	if (!side) return null;
 	if (narrow) {
-		return <PinnedAlertWatcher conversation={conversation} session={session} />;
+		return shouldWatch ? <PinnedAlertWatcher conversation={conversation} session={session} /> : null;
 	}
 	return (
 		<>
-			<PinnedAlertWatcher conversation={conversation} session={session} />
+			{shouldWatch ? <PinnedAlertWatcher conversation={conversation} session={session} /> : null}
 			<button
 				aria-label={label}
 				className={`anw-genui-header-btn ${alertCount > 0 ? "has-alert" : ""}`}
@@ -284,17 +282,22 @@ function PinnedTitleBarButton({ where }: ComposerButtonProps) {
 	const inCoding = page.kind === "app" && page.app.id === CODING_APP;
 	const { session, conversation } = where;
 	const { pinnedCount, alertCount, label } = usePinnedBadge(session);
+	const shouldWatch = Boolean(session && conversation && (pinnedCount > 0 || alertCount > 0));
 
 	if (!side) return null;
 	// Only CodingApp lacks a per-session SessionHeader; placed SessionFrames (e.g. Coordinator child threads)
 	// already render PinnedHeaderButton in SessionHeader, and mounting a TitleBarItem there pops open the
 	// desktop top bar and causes a full-page layout shift on enter/exit.
 	if (narrow || !inCoding) {
-		return session && conversation ? <PinnedAlertWatcher conversation={conversation} session={session} /> : null;
+		return shouldWatch && session && conversation ? (
+			<PinnedAlertWatcher conversation={conversation} session={session} />
+		) : null;
 	}
 	return (
 		<>
-			{session && conversation ? <PinnedAlertWatcher conversation={conversation} session={session} /> : null}
+			{shouldWatch && session && conversation ? (
+				<PinnedAlertWatcher conversation={conversation} session={session} />
+			) : null}
 			<TitleBarItem id={genuiPlugin.id("open-pinned")}>
 				<IconButton aria-label={label} onClick={() => side.open(PinnedCardsPane, undefined)} title={label}>
 					<span className="anw-genui-tb-icon">

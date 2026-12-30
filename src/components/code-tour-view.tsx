@@ -10,6 +10,7 @@ import { languageFromPath, renderSyntaxTokens } from "./syntax-line.tsx";
 
 export function CodeTourView({ title, steps }: CodeTourProps) {
 	const host = useGenuiHost();
+	const { readFileText } = host;
 	const safeSteps = Array.isArray(steps) ? steps : [];
 	const stateKey = `__tour_${title ?? "default"}`;
 	const persistedStep = typeof host.cardState[stateKey] === "number" ? (host.cardState[stateKey] as number) : 0;
@@ -33,7 +34,7 @@ export function CodeTourView({ title, steps }: CodeTourProps) {
 		}
 		let cancelled = false;
 		setLoadingFile(true);
-		void host.readFileText(step.file).then((text) => {
+		void readFileText(step.file).then((text) => {
 			if (cancelled) return;
 			setLoadingFile(false);
 			if (text === null) {
@@ -53,7 +54,7 @@ export function CodeTourView({ title, steps }: CodeTourProps) {
 		return () => {
 			cancelled = true;
 		};
-	}, [step, host]);
+	}, [step, readFileText]);
 
 	const codeLines = useMemo(
 		() => (step?.code !== undefined ? step.code.replace(/\r\n/g, "\n").split("\n") : (loadedCode?.lines ?? [])),

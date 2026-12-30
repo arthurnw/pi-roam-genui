@@ -180,7 +180,16 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 	const mode = useSyncExternalStore<"light" | "dark">(subscribeColorScheme, currentColorScheme, () => "light");
 	const side = useSessionSide();
 	const fileLinking = useContext(FileLinkingContext);
-	const { toolProvider, readFileText, readVcsPatch } = useLiveHostTools(session, conversation);
+	const queries = useMemo(() => extractQueryStatements(source), [source]);
+	const liveToolNeeds = useMemo(
+		() => ({
+			needVcs: queries.some((q) => q.tool === "git") || /\bDiff\s*\(/.test(source),
+			needFiles: queries.some((q) => q.tool === "file") || /\bCodeTour\s*\(/.test(source),
+			needSession: queries.some((q) => q.tool === "session"),
+		}),
+		[queries, source],
+	);
+	const { toolProvider, readFileText, readVcsPatch } = useLiveHostTools(session, conversation, liveToolNeeds);
 	const convHold = useHeld(AgentConversation, { session, conversation }, NO_MEMBERS);
 
 	const [showSource, setShowSource] = useState(false);
@@ -195,6 +204,7 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 
 	const localStateRef = useRef<Record<string, unknown>>(serverState);
 	const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const pendingPatchRef = useRef<Record<string, unknown>>({});
 
 	// Only hydrate (and remount Renderer) when serverState actually differs from our current local state
@@ -231,6 +241,7 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 	useEffect(
 		() => () => {
 			if (debounceRef.current) clearTimeout(debounceRef.current);
+			if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
 		},
 		[],
 	);
@@ -355,11 +366,15 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 		const ok = await copyText(source);
 		if (ok) {
 			setCopied(true);
-			setTimeout(() => setCopied(false), 1500);
+			if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+			copyTimerRef.current = setTimeout(() => {
+				copyTimerRef.current = null;
+				setCopied(false);
+			}, 1500);
 		}
 	};
 
-	const hasLiveQuery = useMemo(() => extractQueryStatements(source).length > 0, [source]);
+	const hasLiveQuery = queries.length > 0;
 	const alertFiring = Boolean(alert?.active && !alert.acked);
 	const alertHasError = Boolean(alert?.lastError);
 	const submitted =

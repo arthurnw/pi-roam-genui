@@ -3,7 +3,7 @@
 
 import { useCodeColors } from "@earendil-works/pi-roam/v1/web";
 import { Check, Copy, ExternalLink, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DiffProps } from "../openui/dev-specs.ts";
 import { useGenuiHost } from "../web/host-context.tsx";
 import { FileLinkChip } from "./file-link-chip.tsx";
@@ -98,9 +98,18 @@ function computeLineDiff(oldText: string, newText: string): DiffLine[] {
 
 export function DiffView({ path, patch, oldText, newText, title }: DiffProps) {
 	const host = useGenuiHost();
+	const { readVcsPatch } = host;
 	const [copied, setCopied] = useState(false);
 	const [livePatch, setLivePatch] = useState<string | null>(null);
 	const [loadingPatch, setLoadingPatch] = useState(false);
+	const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	useEffect(
+		() => () => {
+			if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+		},
+		[],
+	);
 
 	const wantsLivePatch = patch === undefined && oldText === undefined && newText === undefined;
 
@@ -108,12 +117,12 @@ export function DiffView({ path, patch, oldText, newText, title }: DiffProps) {
 		if (!wantsLivePatch) return;
 		setLoadingPatch(true);
 		try {
-			const res = await host.readVcsPatch(path);
+			const res = await readVcsPatch(path);
 			setLivePatch(res);
 		} finally {
 			setLoadingPatch(false);
 		}
-	}, [wantsLivePatch, host, path]);
+	}, [wantsLivePatch, readVcsPatch, path]);
 
 	useEffect(() => {
 		if (!wantsLivePatch) {
@@ -173,7 +182,11 @@ export function DiffView({ path, patch, oldText, newText, title }: DiffProps) {
 		const ok = await host.copyText(raw);
 		if (ok) {
 			setCopied(true);
-			setTimeout(() => setCopied(false), 1500);
+			if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+			copyTimerRef.current = setTimeout(() => {
+				copyTimerRef.current = null;
+				setCopied(false);
+			}, 1500);
 		}
 	};
 

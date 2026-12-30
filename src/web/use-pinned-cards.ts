@@ -11,6 +11,8 @@ export function usePinnedCards(session: SessionId) {
 	const { overlap } = useAction();
 	const hold = useHeld(SessionGenui, { session }, PINNED_SIGNAL_MEMBERS);
 	const signal = hold.kind === "ready" ? hold.held.data.signal : null;
+	const pinnedCount = hold.kind === "ready" ? hold.held.data.pinnedCount : 0;
+	const alertCount = hold.kind === "ready" ? hold.held.data.alertCount : 0;
 	const plain = hold.kind === "ready" ? hold.held.plain : undefined;
 
 	const [cards, setCards] = useState<StoredCard[]>([]);
@@ -27,10 +29,15 @@ export function usePinnedCards(session: SessionId) {
 
 	useEffect(() => {
 		if (!plain) return;
+		if (pinnedCount === 0 && alertCount === 0) {
+			setCards((prev) => (prev.length === 0 ? prev : []));
+			setLoaded(true);
+			return;
+		}
 		if (signal?.revision !== undefined || signal === null) {
 			void refresh();
 		}
-	}, [plain, signal, refresh]);
+	}, [plain, signal, pinnedCount, alertCount, refresh]);
 
 	return { hold, plain, cards, loaded, refresh };
 }

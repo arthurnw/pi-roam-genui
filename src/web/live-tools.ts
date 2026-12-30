@@ -22,6 +22,12 @@ function resolvePath(folder: string, inputPath: string): string {
 	return `${cleanFolder}/${cleanRel}`;
 }
 
+export type LiveToolsOptions = {
+	readonly needVcs?: boolean;
+	readonly needFiles?: boolean;
+	readonly needSession?: boolean;
+};
+
 export type LiveToolsBundle = {
 	readonly toolProvider: Record<string, (args: Record<string, unknown>) => Promise<unknown>>;
 	readonly readFileText: (filePath: string) => Promise<string | null>;
@@ -29,22 +35,31 @@ export type LiveToolsBundle = {
 	readonly location: Location | null;
 };
 
-export function useLiveHostTools(session: SessionId, conversation: ConversationKey): LiveToolsBundle {
+export function useLiveHostTools(
+	session: SessionId,
+	conversation: ConversationKey,
+	options: LiveToolsOptions = {},
+): LiveToolsBundle {
+	const needVcs = options.needVcs ?? true;
+	const needFiles = options.needFiles ?? true;
+	const needSession = options.needSession ?? true;
+
 	const { overlap } = useAction();
 	const where = useConversationLocation(session, conversation);
 	const location = where.kind === "ready" ? where.chosen : null;
 
-	const vcsHold = useHeld(Vcs, { session }, NO_MEMBERS);
+	const vcsHold = useHeld(Vcs, needVcs ? { session } : undefined, NO_MEMBERS);
 	const filesHold = useHeld(
 		Files,
-		location ? { workspace: session, machine: location.machine } : undefined,
+		needFiles && location ? { workspace: session, machine: location.machine } : undefined,
 		NO_MEMBERS,
 	);
-	const spendHold = useHeld(SessionSpend, { session }, SPEND_MEMBERS);
+	// Only hold SessionSpend when a card actually queries `session`, avoiding waking idle session workers.
+	const spendHold = useHeld(SessionSpend, needSession ? { session } : undefined, SPEND_MEMBERS);
 
 	const agentThings = useThings(session, { kind: AgentKind });
-	const ownAgentRow = agentThings.kind === "ready" ? agentThings.rows.at(-1) : undefined;
-	const ownAgentId = ownAgentRow?.from === null ? idOf(AgentKind, ownAgentRow) : undefined;
+	const ownAgentRow = needSession && agentThings.kind === "ready" ? agentThings.rows.at(-1) : undefined;
+	const ownAgentId = needSession && ownAgentRow?.from === null ? idOf(AgentKind, ownAgentRow) : undefined;
 	const agentHold = useThing(AgentKind, session, ownAgentId, AGENT_MEMBERS);
 
 	// Keep latest refs so OpenUI's Query() callbacks never go stale without re-creating toolProvider every tick.
