@@ -16,12 +16,14 @@ import {
 	str,
 	unknown,
 } from "@earendil-works/pi-roam/v1";
-import { chord, WorkerRuntime } from "@earendil-works/pi-roam/v1/worker";
+import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { chord, section, WorkerRuntime } from "@earendil-works/pi-roam/v1/worker";
 import {
 	againWhen,
 	answered,
 	defineTool,
 	managedPart,
+	SessionSettings,
 	switchesTools,
 	thingHarness,
 } from "@earendil-works/pi-roam/v1/worker/harness";
@@ -38,7 +40,7 @@ import {
 } from "./contract.ts";
 import { GenuiCardEntry, genuiPlugin } from "./plugin.ts";
 import { validateAlertExpression } from "./src/openui/alert-expr.ts";
-import { buildGuide, PROMPT_SUMMARY } from "./src/openui/guide.ts";
+import { buildGuide, isMainConversation, PROMPT_SUMMARY } from "./src/openui/guide.ts";
 import { patchCardSource, validateCardSource } from "./src/openui/validate.ts";
 
 const ALERT_PARAMS = {
@@ -62,17 +64,23 @@ function genuiTools(session: SessionId) {
 		fn: (remote: Awaited<ReturnType<typeof getRemote>>, ctx: ChordCtx) => Promise<T>,
 		context: ChordExecContext,
 	): Promise<T> => await chord(async (ctx) => fn(await getRemote(ctx), ctx), context);
+	const guidedConversations = new Set<string>();
 
 	return {
 		guide: defineTool({
 			name: agentTool(GenuiToolsKind.name, "guide"),
 			description:
-				"Read OpenUI Lang syntax, dev-native component signatures (Diff, Tests, Acceptance, Decision, GitChanges, Plan, CodeTour, Mermaid), and live Query('git'|'file'|'session') docs. Pass `parts` to fetch specific parts; omit for the index and basics.",
+				"Read OpenUI Lang syntax, dev-native component signatures (Diff, Tests, Acceptance, Decision, GitChanges, Plan, CodeTour, Mermaid), expression helpers (lists, stats, dates, text), and live Query('git'|'file'|'session') docs. Pass `parts` to fetch specific parts; omit for the index and basics.",
 			parameters: obj({
 				parts: opt(arr(str({ min: 1, max: 64 }))),
 			}),
 			structuredOutputSchema: str(),
-			execute: async ({ parts }) => answered(buildGuide(parts)),
+			execute: async ({ parts }, api) => {
+				const conv = String(api.conversationId);
+				const alreadyGuided = guidedConversations.has(conv);
+				guidedConversations.add(conv);
+				return answered(buildGuide(parts, { includeBasics: !alreadyGuided }));
+			},
 		}),
 
 		draw: defineTool({
@@ -136,6 +144,7 @@ function genuiTools(session: SessionId) {
 					revision: stored.revision,
 					pinned: stored.pinned,
 					queries: [...check.queries],
+					...(check.warnings.length > 0 ? { warnings: [...check.warnings] } : {}),
 					note: "Shown inline in the transcript. Don't repeat its contents in prose.",
 				} as JsonValue);
 			},
@@ -372,6 +381,7 @@ export default defineFacet((host, self) => {
 
 	contribute(host, genuiPlugin.id("agent"), (own) => {
 		const session = own.registry(WorkerRuntime).value.session;
+		const settings = own.registry(SessionSettings);
 		const toolsBySwitch = genuiTools(session);
 		const remote = own.get(SessionGenui, { session });
 
@@ -387,11 +397,20 @@ export default defineFacet((host, self) => {
 				tools: enabledTools,
 				...managedPart(off),
 				prompt: [
-					...(canDrawOrPin ? [{ key: "genui-guide", render: () => PROMPT_SUMMARY }] : []),
-					{
-						key: "genui-pending",
-						render: () => (remote.pendingNotice?.value ?? "").trim(),
-					},
+					...(canDrawOrPin
+						? [
+								section("genui-guide", ({ conversationId }) =>
+									isMainConversation(settings.value, conversationKey(conversationId))
+										? PROMPT_SUMMARY
+										: undefined,
+								),
+							]
+						: []),
+					section("genui-pending", ({ conversationId }) => {
+						if (!isMainConversation(settings.value, conversationKey(conversationId))) return undefined;
+						const notice = (remote.pendingNotice?.value ?? "").trim();
+						return notice || undefined;
+					}),
 				],
 				again: againWhen([disabled], (now) => (now as readonly string[]).join(",")),
 			};

@@ -19,6 +19,8 @@
 	--genui-radius-control: var(--semantic-dimension-radius-small, 8px);
 
 	position: relative;
+	container-type: inline-size;
+	container-name: genui-card;
 	border: 1px solid var(--genui-hairline);
 	border-radius: var(--genui-radius-card);
 	background: var(--genui-surface);
@@ -1517,19 +1519,15 @@
 	}
 }
 
-@media (max-width: 640px) {
-	.anw-genui-card {
-		padding: 8px 10px 10px;
-		margin: 8px 0;
-	}
-
+/* Container-aware responsive rules so narrow desktop Pinned Cards panes AND mobile viewports stack cleanly. */
+@container genui-card (max-width: 520px) {
 	.anw-genui-renderer-body .openui-intelligent-card:not([style*="padding: 0px"]) {
-		/* biome-ignore lint/complexity/noImportantStyles: overrides OpenUI Card inline padding on mobile */
+		/* biome-ignore lint/complexity/noImportantStyles: overrides OpenUI Card inline padding on narrow containers */
 		padding: 9px 11px !important;
 	}
 
 	.anw-genui-renderer-body .openui-intelligent-card .openui-intelligent-card:not([style*="padding: 0px"]) {
-		/* biome-ignore lint/complexity/noImportantStyles: overrides nested OpenUI Card inline padding on mobile */
+		/* biome-ignore lint/complexity/noImportantStyles: overrides nested OpenUI Card inline padding on narrow containers */
 		padding: 8px 10px !important;
 	}
 
@@ -1537,17 +1535,10 @@
 		padding: 8px;
 	}
 
-	.anw-genui-pane {
-		padding: 10px;
-	}
-
-	.anw-genui-pane-list {
-		gap: 10px;
-	}
-
 	.anw-genui-panel-header {
 		padding: 9px 10px;
 		gap: 6px;
+		flex-wrap: wrap;
 	}
 
 	.anw-genui-weights-grid {
@@ -1566,9 +1557,28 @@
 		padding: 10px 12px;
 	}
 
+	.anw-genui-decision-proscons {
+		grid-template-columns: 1fr;
+	}
+
 	.anw-genui-score-bar-row {
 		grid-template-columns: 82px 1fr 22px;
 		gap: 6px;
+	}
+}
+
+@media (max-width: 640px) {
+	.anw-genui-card {
+		padding: 8px 10px 10px;
+		margin: 8px 0;
+	}
+
+	.anw-genui-pane {
+		padding: 10px;
+	}
+
+	.anw-genui-pane-list {
+		gap: 10px;
 	}
 
 	.anw-genui-toast-stack {
@@ -1578,4 +1588,65 @@
 		right: 10px;
 		max-width: none;
 	}
+}
+
+.anw-genui-draft-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	height: 24px;
+	padding: 0 7px;
+	border: 1px solid var(--genui-hairline);
+	border-radius: 6px;
+	background: transparent;
+	color: var(--semantic-color-text-secondary);
+	font-size: 11px;
+	font-weight: 500;
+	cursor: pointer;
+	transition:
+		background-color 120ms ease,
+		color 120ms ease,
+		border-color 120ms ease;
+}
+
+.anw-genui-draft-pill:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
+}
+
+.anw-genui-draft-pill.is-draft {
+	border-color: var(--semantic-color-border-accent, var(--semantic-color-text-accent));
+	background: color-mix(in srgb, var(--semantic-color-text-accent) 12%, transparent);
+	color: var(--semantic-color-text-accent);
+}
+
+.anw-genui-draft-notice {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 11px;
+	color: var(--semantic-color-text-accent);
+	font-weight: 500;
+}
+
+.anw-genui-action-btn-secondary {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 5px 10px;
+	border: 1px solid var(--genui-hairline);
+	border-radius: var(--genui-radius-control);
+	background: transparent;
+	color: var(--semantic-color-text-secondary);
+	font-size: 12px;
+	font-weight: 500;
+	cursor: pointer;
+	transition:
+		background-color 120ms ease,
+		color 120ms ease;
+}
+
+.anw-genui-action-btn-secondary:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
 }

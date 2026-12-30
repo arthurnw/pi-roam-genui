@@ -55,17 +55,23 @@ export function DecisionView({ title, criteria, options, submitLabel }: Decision
 		host.mergeCardState({ [stateKey]: next });
 	};
 
+	const buildChoiceText = (optLabel: string, score: number) => {
+		const weightSummary = safeCriteria.map((c) => `${c.label}=${weights[c.key] ?? 5}`).join(", ");
+		return `Decision (${title ?? "Options"}): I choose "${optLabel}" (weighted score ${score.toFixed(1)}/10 with weights: ${weightSummary}).`;
+	};
+
 	const chooseOption = async (optLabel: string, optId: string, score: number) => {
 		setSendingId(optId);
-		const weightSummary = safeCriteria.map((c) => `${c.label}=${weights[c.key] ?? 5}`).join(", ");
 		try {
-			await host.sendToAgent(
-				`Decision (${title ?? "Options"}): I choose "${optLabel}" (weighted score ${score.toFixed(1)}/10 with weights: ${weightSummary}).`,
-			);
+			await host.sendToAgent(buildChoiceText(optLabel, score));
 			host.markSubmitted(`Chose "${optLabel}" (${score.toFixed(1)}/10)`);
 		} finally {
 			setSendingId(null);
 		}
+	};
+
+	const draftOption = (optLabel: string, score: number) => {
+		host.addToDraft?.(buildChoiceText(optLabel, score));
 	};
 
 	return (
@@ -155,6 +161,16 @@ export function DecisionView({ title, criteria, options, submitLabel }: Decision
 							>
 								{sendingId === opt.id ? "Sending…" : `${submitLabel ?? "Choose"} ${opt.label}`}
 							</button>
+							{host.addToDraft ? (
+								<button
+									className="anw-genui-action-btn-secondary"
+									disabled={sendingId !== null}
+									onClick={() => draftOption(opt.label, score)}
+									type="button"
+								>
+									Add to draft
+								</button>
+							) : null}
 						</div>
 					</div>
 				))}

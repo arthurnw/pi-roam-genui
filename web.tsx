@@ -39,6 +39,7 @@ import { messages } from "./messages.ts";
 import { GenuiCardEntry, type GenuiCardEntryData, genuiPlugin } from "./plugin.ts";
 import { PinnedAlertWatcher } from "./src/web/alert-watcher.tsx";
 import { CardSurface } from "./src/web/card-surface.tsx";
+import { registerComposerDraft } from "./src/web/composer-bridge.ts";
 import { usePinnedCards } from "./src/web/use-pinned-cards.ts";
 
 const SIGNAL_MEMBERS = ["signal", "pinnedCount", "alertCount"] as const;
@@ -275,7 +276,7 @@ function PinnedHeaderButton({
 	);
 }
 
-function PinnedTitleBarButton({ where }: ComposerButtonProps) {
+function PinnedTitleBarButton({ where, insert, focus }: ComposerButtonProps) {
 	const side = useSessionSide();
 	const narrow = useNarrowViewport();
 	const page = useDrawnPage(usePageView());
@@ -283,6 +284,14 @@ function PinnedTitleBarButton({ where }: ComposerButtonProps) {
 	const { session, conversation } = where;
 	const { pinnedCount, alertCount, label } = usePinnedBadge(session);
 	const shouldWatch = Boolean(session && conversation && (pinnedCount > 0 || alertCount > 0));
+
+	useEffect(() => {
+		if (!session || !conversation) return;
+		return registerComposerDraft(session, conversation, {
+			insert: (value) => insert(value),
+			focus,
+		});
+	}, [session, conversation, insert, focus]);
 
 	if (!side) return null;
 	// Only CodingApp lacks a per-session SessionHeader; placed SessionFrames (e.g. Coordinator child threads)

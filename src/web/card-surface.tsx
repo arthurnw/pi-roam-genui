@@ -21,9 +21,11 @@ import {
 	ChevronUp,
 	Code2,
 	Copy,
+	Pencil,
 	Pin,
 	PinOff,
 	RefreshCw,
+	Send,
 } from "lucide-react";
 import {
 	Component,
@@ -51,7 +53,8 @@ import { formatAlertMessage } from "../openui/alert-expr.ts";
 import { GENUI_ACTION_NAMES } from "../openui/dev-specs.ts";
 import { genuiLibrary } from "../openui/library.tsx";
 import { extractQueryStatements } from "../openui/query-extract.ts";
-import { formatFormReply, safeWebUrl, statesEqual } from "./card-helpers.ts";
+import { escapeLeadingSlash, extractFieldLabels, formatFormReply, safeWebUrl, statesEqual } from "./card-helpers.ts";
+import { hasComposerDraft, insertComposerDraft, subscribeComposerDraft } from "./composer-bridge.ts";
 import { GenuiHostContext, type GenuiHostContextValue } from "./host-context.tsx";
 import { useLiveHostTools } from "./live-tools.ts";
 import { currentColorScheme, GENUI_DARK_THEME, GENUI_LIGHT_THEME, subscribeColorScheme } from "./theme.ts";
@@ -152,14 +155,25 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 	const [collapsed, setCollapsed] = useState(false);
 	const [revising, setRevising] = useState(false);
 	const [copied, setCopied] = useState(false);
+	const [draftMode, setDraftMode] = useState(false);
+	const [draftAdded, setDraftAdded] = useState(false);
 	const [renderErrors, setRenderErrors] = useState<OpenUIError[]>([]);
 	const [queryControl, setQueryControl] = useState<QueryControl>({ isLoading: false, refresh: undefined });
 	const [localState, setLocalState] = useState<Record<string, unknown>>(serverState);
 	const [hydrateEpoch, setHydrateEpoch] = useState(0);
 
+	const composerAvailable = useSyncExternalStore(
+		subscribeComposerDraft,
+		() => hasComposerDraft(session, conversation),
+		() => false,
+	);
+	const fieldLabels = useMemo(() => extractFieldLabels(source), [source]);
+	const hasAssistantReply = useMemo(() => /@ToAssistant\s*\(/.test(source), [source]);
+
 	const localStateRef = useRef<Record<string, unknown>>(serverState);
 	const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const pendingPatchRef = useRef<Record<string, unknown>>({});
 
 	// Only hydrate (and remount Renderer) when serverState actually differs from our current local state
@@ -197,6 +211,7 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 		() => () => {
 			if (debounceRef.current) clearTimeout(debounceRef.current);
 			if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+			if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
 		},
 		[],
 	);
@@ -225,9 +240,27 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 		async (text: string) => {
 			if (convHold.kind !== "ready" || !convHold.held.can.send) return;
 			const send = convHold.held.can.send;
-			await overlap((ctx) => send.submit({ parts: [text], whenBusy: "steer", requestId: uuidv7() }, ctx));
+			const safeText = escapeLeadingSlash(text);
+			await overlap((ctx) => send.submit({ parts: [safeText], whenBusy: "steer", requestId: uuidv7() }, ctx));
 		},
 		[convHold, overlap],
+	);
+
+	const addToDraft = useCallback(
+		(text: string): boolean => {
+			const safeText = escapeLeadingSlash(text);
+			const ok = insertComposerDraft(session, conversation, safeText);
+			if (ok) {
+				setDraftAdded(true);
+				if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+				draftTimerRef.current = setTimeout(() => {
+					draftTimerRef.current = null;
+					setDraftAdded(false);
+				}, 1800);
+			}
+			return ok;
+		},
+		[session, conversation],
 	);
 
 	const markSubmitted = useCallback(
@@ -267,7 +300,10 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 					event.formName && event.formState && typeof event.formState === "object"
 						? (event.formState as Record<string, unknown>)
 						: undefined;
-				const text = formatFormReply(base, formValues);
+				const text = formatFormReply(base, formValues, fieldLabels);
+				if (draftMode && addToDraft(text)) {
+					return;
+				}
 				void sendToAgent(text).then(() => {
 					if (event.formName) {
 						markSubmitted(base);
@@ -275,7 +311,7 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 				});
 			}
 		},
-		[openFile, openChanges, copyText, sendToAgent, markSubmitted],
+		[openFile, openChanges, copyText, sendToAgent, addToDraft, draftMode, fieldLabels, markSubmitted],
 	);
 
 	const hostValue = useMemo<GenuiHostContextValue>(
@@ -290,6 +326,7 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 			readFileText,
 			readVcsPatch,
 			sendToAgent,
+			addToDraft: composerAvailable ? addToDraft : undefined,
 			markSubmitted,
 			copyText,
 		}),
@@ -304,6 +341,8 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 			readFileText,
 			readVcsPatch,
 			sendToAgent,
+			composerAvailable,
+			addToDraft,
 			markSubmitted,
 			copyText,
 		],
@@ -367,6 +406,27 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 						) : null}
 					</div>
 					<div className="anw-genui-card-tools">
+						{draftAdded ? (
+							<output className="anw-genui-draft-notice">
+								<Check size={11} />
+								<span>Added to draft</span>
+							</output>
+						) : null}
+						{hasAssistantReply && composerAvailable && !showSource && !collapsed && !foldedSubmitted ? (
+							<button
+								className={`anw-genui-draft-pill ${draftMode ? "is-draft" : ""}`}
+								onClick={() => setDraftMode((v) => !v)}
+								title={
+									draftMode
+										? "Submit actions will insert into your composer draft instead of sending immediately"
+										: "Switch to Add to draft mode so you can edit before sending"
+								}
+								type="button"
+							>
+								{draftMode ? <Pencil size={11} /> : <Send size={11} />}
+								<span>{draftMode ? "Draft" : "Send"}</span>
+							</button>
+						) : null}
 						{surface === "pinned" && (onMoveUp || onMoveDown) ? (
 							<>
 								<button

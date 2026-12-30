@@ -40,12 +40,59 @@ const externalHostPlugin = {
 	},
 };
 
-const PATCHES = [
-	[/createElement\(["']style["']\)/g, 'createElement("anw-genui-style")'],
-	[/output:\s*["']htmlAndMathml["']/g, 'output: "mathml"'],
-	[/import\(["']katex\/dist\/katex\.min\.css["']\)\.catch\(\(\)\s*=>\s*void 0\)/g, "Promise.resolve(void 0)"],
-	[/import\(["']katex\/dist\/katex\.min\.css["']\)/g, "Promise.resolve(void 0)"],
-];
+const curatedIconsPath = path.join(rootDir, "src", "openui", "curated-icons.ts");
+
+const slimOpenuiPlugin = {
+	name: "slim-openui",
+	setup({ onResolve, onLoad }) {
+		// 1. Replace lucide-react/dynamicIconImports (~1,500 icons) with our curated ~115-icon map.
+		onResolve({ filter: /lucideDynamicImports\.mjs$/ }, () => ({
+			path: curatedIconsPath,
+		}));
+
+		// 2. Delegate OpenUI's Code & CodeBlock to Pi Roam's native Elanor CodeBlock (drops Prism/refractor/hljs).
+		onLoad({ filter: /@openuidev\/intelligent-ui-library\/dist\/components\/Code\/Code\.mjs$/ }, () => ({
+			contents: `import { createElement } from "react";
+import { CodeBlock } from "@earendil-works/elanor-markdown/react";
+export function Code({ code, language }) {
+	return createElement(CodeBlock, { code: code ?? "", language: language || undefined });
+}
+`,
+			loader: "js",
+		}));
+
+		onLoad({ filter: /@openuidev\/react-components\/dist\/components\/CodeBlock\/CodeBlock\.mjs$/ }, () => ({
+			contents: `import { createElement } from "react";
+import { CodeBlock as ElanorCodeBlock } from "@earendil-works/elanor-markdown/react";
+export function CodeBlock({ language, codeString }) {
+	return createElement(ElanorCodeBlock, { code: codeString ?? "", language: language || undefined });
+}
+`,
+			loader: "js",
+		}));
+
+		// 3. Delegate OpenUI's Math to Pi Roam's native Elanor Formula (drops both copies of KaTeX).
+		onLoad({ filter: /@openuidev\/intelligent-ui-library\/dist\/components\/Math\/Math\.mjs$/ }, () => ({
+			contents: `import { createElement } from "react";
+import { Formula } from "@earendil-works/elanor-markdown/react";
+export function MathBlock({ tex, inline }) {
+	return createElement(Formula, { tex: tex ?? "", layout: inline ? "inline" : "block" });
+}
+`,
+			loader: "js",
+		}));
+
+		onLoad(
+			{ filter: /@openuidev\/react-components\/dist\/components\/TextContentWrapper\/mathRenderer\.mjs$/ },
+			() => ({
+				contents: `export default function noopMathRenderer() { return (tree) => tree; }\n`,
+				loader: "js",
+			}),
+		);
+	},
+};
+
+const PATCHES = [[/createElement\(["']style["']\)/g, 'createElement("anw-genui-style")']];
 
 const cspPatchPlugin = {
 	name: "csp-patch-openui",
@@ -66,14 +113,6 @@ const cspPatchPlugin = {
 					contents = contents.replace(pattern, replacement);
 					modified = true;
 				}
-			}
-			// Force rehype-katex to MathML-only output too.
-			if (/mathRenderer\.mjs$/.test(filePath) && contents.includes("rehype_katex_default as default")) {
-				contents = contents.replace(
-					"export {\n  rehype_katex_default as default\n};",
-					'export default (options) => rehype_katex_default({ ...options, output: "mathml" });',
-				);
-				modified = true;
 			}
 			return modified ? { contents, loader: "js" } : null;
 		});
@@ -97,7 +136,7 @@ await build({
 		__dirname: '""',
 		__filename: '""',
 	},
-	plugins: [pageReactPlugin, externalHostPlugin, cspPatchPlugin],
+	plugins: [pageReactPlugin, externalHostPlugin, slimOpenuiPlugin, cspPatchPlugin],
 });
 
 writeFileSync(

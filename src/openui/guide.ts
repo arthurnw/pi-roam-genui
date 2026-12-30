@@ -115,20 +115,57 @@ Pass \`alertWhen\`, optional \`alertMessage\`, and \`alertIntervalSec\` (default
 	Link: `Link(text, url)`,
 	Flashcard: `Flashcard(front, back, hint?)`,
 	Svg: `Svg([shapes], viewBox, label, width?, height?) — Circle, Ellipse, Rect, Line, Path, Polyline, Polygon, SvgText, G.`,
+
+	// Compact expression helper groups
+	lists: `### List helpers (pure — wrap in @Set($list, ...) to mutate state)
+- \`@Append(list, item)\`, \`@Prepend(list, item)\`, \`@Concat(a, b)\` — NEVER use \`list + [item]\`
+- \`@Remove(list, item)\`, \`@RemoveAt(list, idx)\`, \`@Update(list, idx, val)\`, \`@Toggle(list, item)\`
+- \`@Each(list, "x", expr)\`, \`@Filter(rows, field, op, val)\`, \`@Sort(rows, field, asc|desc?)\`
+- \`@Includes(list, item)\`, \`@Find(rows, field, val)\`, \`@IndexOf(list, item)\`, \`@First(list)\`, \`@Last(list)\`
+- \`@Take(list, n)\`, \`@Slice(list, start, end?)\`, \`@Unique(list)\`, \`@Reverse(list)\`, \`@Range(start, end, step?)\`, \`@Pick(rows, fields)\`, \`@Flatten(list)\`, \`@Chunk(list, size)\`, \`@Count(list)\``,
+
+	stats: `### Stats & math helpers
+- \`@Stats(nums)\`, \`@Sum(list)\`, \`@Avg(list)\`, \`@Min(list)\`, \`@Max(list)\`, \`@Percent(part, total)\`, \`@Change(prev, next)\`
+- \`@GroupBy(rows, key, field?, agg?)\`, \`@Pivot(rows, rowKey, colKey, valField)\`, \`@Top(rows, field, n)\`, \`@Between(rows, field, min, max)\`
+- \`@Bucket(nums, edges)\`, \`@Histogram(nums, bins?)\`, \`@Cumulative(nums)\`, \`@MovingAvg(nums, window)\`
+- \`@Round(n, decimals?)\`, \`@Floor(n)\`, \`@Ceil(n)\`, \`@Abs(n)\`, \`@Clamp(n, min, max)\`, \`@Pow(a, b)\`, \`@Sqrt(n)\`, \`@Lerp(a, b, t)\`, \`@Allocate(total, weights)\`, \`@Payment(principal, rate, n)\`, \`@Convert(val, from, to)\``,
+
+	dates: `### Date & duration helpers
+- \`@Now()\`, \`@Today()\`, \`@FormatDate(date, style?)\`, \`@StartOf(date, unit)\`
+- \`@AddDays(date, n)\`, \`@AddMonths(date, n)\`, \`@DaysBetween(a, b)\`, \`@MonthsBetween(a, b)\`, \`@Duration(ms)\``,
+
+	text: `### Text & formatting helpers
+- \`@Format(n, number|currency|percent|compact?, decimals?)\`, \`@Plural(n, word)\`, \`@Default(val, fallback)\`
+- \`@Join(list, sep?)\`, \`@Split(str, sep)\`, \`@Replace(str, find, repl)\`, \`@Trim(str)\`, \`@Pad(str, len, ch?)\`
+- \`@Upper(str)\`, \`@Lower(str)\`, \`@Capitalize(str)\`, \`@MixColor(a, b, ratio?)\``,
 };
 
 export const ALL_PART_NAMES = Object.keys(PARTS);
 const DEV_PART_NAMES: readonly string[] = [...DEV_COMPONENT_SPECS.map((s) => s.name), "Query"];
+const HELPER_PART_NAMES: readonly string[] = ["lists", "stats", "dates", "text"];
 
-export function buildGuide(requestedParts?: readonly string[]): string {
+/** Returns true when a prompt section should be injected for `conversation` (main conversation only; skip subagents). */
+export function isMainConversation(
+	settings: { readonly known?: boolean; readonly main?: string } | undefined | null,
+	conversation: string,
+): boolean {
+	if (!settings?.known) return true;
+	return settings.main === conversation;
+}
+
+export function buildGuide(requestedParts?: readonly string[], options?: { readonly includeBasics?: boolean }): string {
+	const includeBasics = options?.includeBasics ?? true;
+
 	if (!requestedParts || requestedParts.length === 0) {
 		const devSet = new Set(DEV_PART_NAMES);
-		const generalList = ALL_PART_NAMES.filter((p) => !devSet.has(p));
+		const helperSet = new Set(HELPER_PART_NAMES);
+		const generalList = ALL_PART_NAMES.filter((p) => !devSet.has(p) && !helperSet.has(p));
 		return [
 			BASICS,
 			"",
 			`### Available parts (pass \`parts: [...]\` to \`guide\` for full signatures)`,
 			`- **Dev-native & live data:** ${DEV_PART_NAMES.join(", ")}`,
+			`- **Expression helpers:** ${HELPER_PART_NAMES.join(", ")}`,
 			`- **General OpenUI:** ${generalList.join(", ")}`,
 			"",
 			`### Example (live GitChanges card)`,
@@ -141,7 +178,7 @@ export function buildGuide(requestedParts?: readonly string[]): string {
 	}
 
 	const unknown: string[] = [];
-	const sections: string[] = [BASICS, ""];
+	const sections: string[] = includeBasics ? [BASICS, ""] : [];
 	const seen = new Set<string>();
 
 	for (const raw of requestedParts) {

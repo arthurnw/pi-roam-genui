@@ -2,8 +2,9 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildGuide, PROMPT_SUMMARY } from "../src/openui/guide.ts";
+import { buildGuide, isMainConversation, PROMPT_SUMMARY } from "../src/openui/guide.ts";
 import { languageFromPath } from "../src/openui/language.ts";
+import { findSecretInputs } from "../src/openui/secrets.ts";
 import { patchCardSource, validateCardSource } from "../src/openui/validate.ts";
 
 describe("validateCardSource", () => {
@@ -84,5 +85,79 @@ body = Text("Details")`;
 		assert.equal(languageFromPath("scripts/build.mjs"), "js");
 		assert.equal(languageFromPath("Dockerfile"), "dockerfile");
 		assert.equal(languageFromPath("README"), undefined);
+	});
+
+	it("downgrades harmless optional-prop mismatches to warnings instead of rejecting", () => {
+		const res = validateCardSource(`root = Col([Badge("ok", "invalidcolor"), Text("hi", "sm", "primary", "bold")])`);
+		assert.equal(res.ok, true, res.ok ? "" : res.errors.join("\n"));
+		if (res.ok) {
+			assert.ok(res.warnings.length >= 1, "expected optional-prop warning");
+		}
+	});
+
+	it("catches OpenUI semantic traps (+ [...], bare @Append/@Toggle, reactive $x = Query)", () => {
+		const concatRes = validateCardSource(`root = Col([btn])
+$items = ["a"]
+btn = Button("Add", @Set($items, $items + ["b"]))`);
+		assert.equal(concatRes.ok, false);
+		if (!concatRes.ok) assert.match(concatRes.errors.join(" "), /Array concatenation/);
+
+		const bareAppendRes = validateCardSource(`root = Col([btn])
+$items = ["a"]
+btn = Button("Add", @Append($items, "b"))`);
+		assert.equal(bareAppendRes.ok, false);
+		if (!bareAppendRes.ok) assert.match(bareAppendRes.errors.join(" "), /Bare `@Append/);
+
+		const bareInActionRes = validateCardSource(`root = Col([btn])
+$items = ["a"]
+btn = Button("Toggle", Action([@Toggle($items, "a")]))`);
+		assert.equal(bareInActionRes.ok, false);
+		if (!bareInActionRes.ok) assert.match(bareInActionRes.errors.join(" "), /Bare `@Toggle/);
+
+		const reactiveQueryRes = validateCardSource(`root = Col([Text($g.branch)])
+$g = Query("git", {}, {branch: ""})`);
+		assert.equal(reactiveQueryRes.ok, false);
+		if (!reactiveQueryRes.ok) assert.match(reactiveQueryRes.errors.join(" "), /plain identifier/);
+
+		// Quoted prose containing `+ [...]` must not false-positive.
+		const quotedProseRes = validateCardSource(`root = Col([Text("Tip: avoid x + [y] syntax")])`);
+		assert.equal(quotedProseRes.ok, true, quotedProseRes.ok ? "" : quotedProseRes.errors.join("\n"));
+	});
+
+	it("blocks password, API key, and token secret inputs while allowing benign fields", () => {
+		assert.ok(findSecretInputs(`root = Col([Input($pw, "Pass", "password")])`).length > 0);
+		assert.ok(findSecretInputs(`root = Col([Input($apiKey, "Key")])`).length > 0);
+		assert.ok(findSecretInputs(`root = Col([Input($val, "GitHub Access Token")])`).length > 0);
+		assert.ok(findSecretInputs(`root = Col([TextArea($x, "Notes", "Paste your secret key")])`).length > 0);
+
+		const blocked = validateCardSource(`root = Col([Input($apiKey, "OpenAI API Key")])
+$apiKey = ""`);
+		assert.equal(blocked.ok, false);
+		if (!blocked.ok) assert.match(blocked.errors.join(" "), /Blocked secret input/);
+
+		// Benign fields including maxTokens must pass.
+		const safe =
+			validateCardSource(`root = Col([Input($maxTokens, "Max tokens", "number"), Input($branch, "Target branch")])
+$maxTokens = 4096
+$branch = "main"`);
+		assert.equal(safe.ok, true, safe.ok ? "" : safe.errors.join("\n"));
+	});
+
+	it("gates main-conversation prompts and omits BASICS on repeat guide() calls", () => {
+		assert.equal(isMainConversation({ known: true, main: "conv-main" }, "conv-main"), true);
+		assert.equal(isMainConversation({ known: true, main: "conv-main" }, "conv-subagent"), false);
+		assert.equal(isMainConversation({ known: false }, "conv-any"), true);
+		assert.equal(isMainConversation(undefined, "conv-any"), true);
+
+		const first = buildGuide(["lists", "stats", "dates", "text"], { includeBasics: true });
+		assert.match(first, /### OpenUI Lang basics/);
+		assert.match(first, /@Append\(list, item\)/);
+		assert.match(first, /@Stats\(nums\)/);
+		assert.match(first, /@FormatDate\(date/);
+		assert.match(first, /@Capitalize\(str\)/);
+
+		const repeat = buildGuide(["Mermaid"], { includeBasics: false });
+		assert.doesNotMatch(repeat, /### OpenUI Lang basics/);
+		assert.match(repeat, /Mermaid\(chart, title\?\)/);
 	});
 });
