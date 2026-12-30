@@ -5,28 +5,18 @@ import { Film, Image as ImageIcon, Maximize2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LocalMediaProps } from "../openui/dev-specs.ts";
+import { inferLocalMediaKind, isSafeLocalMediaPath } from "../openui/local-media.ts";
 import { useGenuiHost } from "../web/host-context.tsx";
 import { FileLinkChip } from "./file-link-chip.tsx";
 
-const VIDEO_EXTS = new Set(["mp4", "webm", "mov", "m4v", "ogv", "ogg"]);
-const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "gif", "webp", "svg", "avif", "bmp", "ico"]);
-const BLOCKED_SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
+export { inferLocalMediaKind, isSafeLocalMediaPath } from "../openui/local-media.ts";
 
-export function inferLocalMediaKind(filePath: string, explicit?: "image" | "video"): "image" | "video" | null {
-	if (explicit) return explicit;
-	const clean = filePath.split("?")[0]?.split("#")[0] ?? "";
-	const ext = clean.includes(".") ? clean.slice(clean.lastIndexOf(".") + 1).toLowerCase() : "";
-	if (VIDEO_EXTS.has(ext)) return "video";
-	if (IMAGE_EXTS.has(ext)) return "image";
-	return null;
-}
+const UNSAFE_PATH_ERROR = "LocalMedia only accepts workspace or uploads file paths (external URLs are blocked).";
 
-export function isSafeLocalMediaPath(filePath: string): boolean {
-	const trimmed = filePath.trim();
-	if (!trimmed) return false;
-	if (BLOCKED_SCHEME_RE.test(trimmed) || trimmed.startsWith("//")) return false;
-	return true;
-}
+type MediaLoadState =
+	| { readonly kind: "loading" }
+	| { readonly kind: "ready"; readonly url: string }
+	| { readonly kind: "error"; readonly message: string };
 
 export function LocalMediaView(props: LocalMediaProps) {
 	const { path, caption, alt, kind: explicitKind } = props;
@@ -34,40 +24,40 @@ export function LocalMediaView(props: LocalMediaProps) {
 	const safePath = isSafeLocalMediaPath(path ?? "");
 	const mediaKind = inferLocalMediaKind(path ?? "", explicitKind) ?? "image";
 
-	const [url, setUrl] = useState<string | null>(null);
-	const [loading, setLoading] = useState<boolean>(safePath);
-	const [error, setError] = useState<string | null>(
-		safePath ? null : "LocalMedia only accepts workspace or uploads file paths (external URLs are blocked).",
+	const [loadState, setLoadState] = useState<MediaLoadState>(() =>
+		safePath ? { kind: "loading" } : { kind: "error", message: UNSAFE_PATH_ERROR },
 	);
 	const [lightboxOpen, setLightboxOpen] = useState(false);
 
 	useEffect(() => {
-		if (!safePath) return;
+		setLightboxOpen(false);
+		if (!safePath) {
+			setLoadState({ kind: "error", message: UNSAFE_PATH_ERROR });
+			return;
+		}
 		if (!host.readFileDownloadUrl) {
-			setLoading(false);
-			setError("Pi Files download access is unavailable in this view.");
+			setLoadState({ kind: "error", message: "Pi Files download access is unavailable in this view." });
 			return;
 		}
 		let cancelled = false;
-		setLoading(true);
-		setError(null);
+		setLoadState({ kind: "loading" });
 		void host
 			.readFileDownloadUrl(path)
 			.then((resolved) => {
 				if (cancelled) return;
 				if (resolved) {
-					setUrl(resolved);
+					setLoadState({ kind: "ready", url: resolved });
 				} else {
-					setError(`Could not load local media "${path}".`);
+					setLoadState({ kind: "error", message: `Could not load local media "${path}".` });
 				}
 			})
 			.catch((err) => {
 				if (!cancelled) {
-					setError(err instanceof Error ? err.message : `Could not load "${path}".`);
+					setLoadState({
+						kind: "error",
+						message: err instanceof Error ? err.message : `Could not load "${path}".`,
+					});
 				}
-			})
-			.finally(() => {
-				if (!cancelled) setLoading(false);
 			});
 		return () => {
 			cancelled = true;
@@ -84,6 +74,7 @@ export function LocalMediaView(props: LocalMediaProps) {
 	}, [lightboxOpen]);
 
 	const label = alt || caption || path;
+	const readyUrl = loadState.kind === "ready" ? loadState.url : null;
 
 	return (
 		<div className="anw-genui-panel anw-genui-media">
@@ -92,7 +83,7 @@ export function LocalMediaView(props: LocalMediaProps) {
 					{mediaKind === "video" ? <Film size={13} /> : <ImageIcon size={13} />}
 					<FileLinkChip file={path} />
 				</div>
-				{mediaKind === "image" && url ? (
+				{mediaKind === "image" && readyUrl ? (
 					<button
 						aria-label="Open image lightbox"
 						className="anw-genui-mini-btn"
@@ -106,13 +97,13 @@ export function LocalMediaView(props: LocalMediaProps) {
 				) : null}
 			</div>
 
-			{error ? (
-				<div className="anw-genui-error anw-genui-media-err">{error}</div>
-			) : loading || !url ? (
+			{loadState.kind === "error" ? (
+				<div className="anw-genui-error anw-genui-media-err">{loadState.message}</div>
+			) : loadState.kind === "loading" ? (
 				<div className="anw-genui-empty">Loading media…</div>
 			) : mediaKind === "video" ? (
 				<div className="anw-genui-media-frame">
-					<video className="anw-genui-media-video" controls preload="metadata" src={url}>
+					<video className="anw-genui-media-video" controls preload="metadata" src={loadState.url}>
 						<track kind="captions" />
 					</video>
 				</div>
@@ -124,14 +115,14 @@ export function LocalMediaView(props: LocalMediaProps) {
 						onClick={() => setLightboxOpen(true)}
 						type="button"
 					>
-						<img alt={label} className="anw-genui-media-img" src={url} />
+						<img alt={label} className="anw-genui-media-img" src={loadState.url} />
 					</button>
 				</div>
 			)}
 
 			{caption ? <div className="anw-genui-media-caption">{caption}</div> : null}
 
-			{lightboxOpen && url && typeof document !== "undefined"
+			{lightboxOpen && readyUrl && typeof document !== "undefined"
 				? createPortal(
 						<div
 							aria-label={label}
@@ -156,7 +147,7 @@ export function LocalMediaView(props: LocalMediaProps) {
 								alt={label}
 								className="anw-genui-lightbox-img"
 								onClick={(e) => e.stopPropagation()}
-								src={url}
+								src={readyUrl}
 							/>
 							{caption ? <div className="anw-genui-lightbox-caption">{caption}</div> : null}
 						</div>,

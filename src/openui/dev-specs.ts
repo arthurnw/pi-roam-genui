@@ -318,11 +318,13 @@ export const DEV_COMPONENT_SPECS = [
 		name: "Tabs",
 		props: TabsPropsSchema,
 		description: "Compact tabbed container supporting nested OpenUI components or text panels.",
+		passesRenderNode: true,
 	},
 	{
 		name: "Accordion",
 		props: AccordionPropsSchema,
 		description: "Collapsible disclosure sections supporting nested OpenUI components or text.",
+		passesRenderNode: true,
 	},
 	{
 		name: "Stat",

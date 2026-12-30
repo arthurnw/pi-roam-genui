@@ -1,20 +1,19 @@
 // Pure formatting, field-label extraction, slash-escape, URL safety, and state-equality helpers for GenUI cards.
 
-import { findComponentCalls, unquoteLiteral } from "../openui/secrets.ts";
+import { getComponentArg } from "../openui/schema-props.ts";
+import { findComponentCalls, unquoteLiteral } from "../openui/source-scan.ts";
 
-/** Map OpenUI input component names to the 0-based argument index of their human `label` prop. */
-const LABEL_ARG_INDEX: Record<string, number> = {
-	Input: 1,
-	TextArea: 1,
-	Checkbox: 1,
-	DatePicker: 1,
-	Select: 2,
-	RadioGroup: 2,
-	Slider: 4,
-	SegmentedControl: 4,
-};
-
-const INPUT_COMPONENTS = Object.keys(LABEL_ARG_INDEX);
+/** OpenUI form input components whose positional `label` argument is derived from OPENUI_SCHEMA. */
+const INPUT_COMPONENTS = [
+	"Input",
+	"TextArea",
+	"Checkbox",
+	"DatePicker",
+	"Select",
+	"RadioGroup",
+	"Slider",
+	"SegmentedControl",
+] as const;
 
 /**
  * Extract a map of `varName` (without leading `$`) -> human field label from OpenUI Lang card source,
@@ -24,11 +23,9 @@ export function extractFieldLabels(source: string): Record<string, string> {
 	const labels: Record<string, string> = {};
 	const calls = findComponentCalls(source, INPUT_COMPONENTS);
 	for (const call of calls) {
-		const varArg = call.args[0]?.trim();
+		const varArg = (getComponentArg(call, "value") ?? getComponentArg(call, "checked"))?.trim();
 		if (!varArg || !varArg.startsWith("$")) continue;
-		const labelIdx = LABEL_ARG_INDEX[call.name];
-		if (labelIdx === undefined) continue;
-		const label = unquoteLiteral(call.args[labelIdx]);
+		const label = unquoteLiteral(getComponentArg(call, "label"));
 		if (label?.trim()) {
 			labels[varArg.slice(1)] = label.trim();
 		}

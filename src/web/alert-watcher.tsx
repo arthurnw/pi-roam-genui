@@ -13,7 +13,7 @@ import { DEFAULT_ALERT_INTERVAL_SEC, MIN_ALERT_INTERVAL_SEC, type StoredCard } f
 import { PinnedCardsPane } from "../../contract.web.ts";
 import { evaluateAlertExpression, formatAlertMessage } from "../openui/alert-expr.ts";
 import { extractQueryStatements } from "../openui/query-extract.ts";
-import { useLiveHostTools } from "./live-tools.ts";
+import { computeLiveToolNeeds, useLiveHostTools } from "./live-tools.ts";
 import { usePinnedCards } from "./use-pinned-cards.ts";
 
 // Ensure at most one active alert watcher & toast portal per session even if multiple surfaces mount,
@@ -181,21 +181,7 @@ function PinnedAlertPoller({
 	readonly alertCards: readonly StoredCard[];
 }) {
 	const { overlap } = useAction();
-	const liveToolNeeds = useMemo(() => {
-		let needVcs = false;
-		let needFiles = false;
-		let needSession = false;
-		let needTerminal = false;
-		for (const card of alertCards) {
-			for (const q of extractQueryStatements(card.source)) {
-				if (q.tool === "git") needVcs = true;
-				else if (q.tool === "file") needFiles = true;
-				else if (q.tool === "session") needSession = true;
-				else if (q.tool === "terminal") needTerminal = true;
-			}
-		}
-		return { needVcs, needFiles, needSession, needTerminal };
-	}, [alertCards]);
+	const liveToolNeeds = useMemo(() => computeLiveToolNeeds(alertCards.map((c) => c.source)), [alertCards]);
 	const { toolProvider } = useLiveHostTools(session, conversation, liveToolNeeds);
 
 	const lastCheckedRef = useRef<Map<string, number>>(new Map());

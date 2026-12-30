@@ -1,4 +1,4 @@
-/* Theme-native styles for anw.genui (inline cards, Pinned Cards pane, and 8 dev-native components).
+/* Theme-native styles for anw.genui (inline cards, Pinned Cards pane, and 16 dev-native & dashboard components).
  * Aligned with Pi Roam's Elanor semantic tokens and `svx.look` (quiet tonal separation,
  * compact scannable density, whisper hairlines only where needed, dark & light, desktop & mobile). */
 
@@ -1631,28 +1631,6 @@
 	font-size: 11px;
 	color: var(--semantic-color-text-accent);
 	font-weight: 500;
-}
-
-.anw-genui-action-btn-secondary {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	padding: 5px 10px;
-	border: 1px solid var(--genui-hairline);
-	border-radius: var(--genui-radius-control);
-	background: transparent;
-	color: var(--semantic-color-text-secondary);
-	font-size: 12px;
-	font-weight: 500;
-	cursor: pointer;
-	transition:
-		background-color 120ms ease,
-		color 120ms ease;
-}
-
-.anw-genui-action-btn-secondary:hover {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
-	color: var(--semantic-color-text-primary);
 }
 
 /* LocalMedia + Lightbox */

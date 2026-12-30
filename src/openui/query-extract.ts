@@ -1,5 +1,7 @@
 // Statement-level OpenUI Query(...) extractor that ignores quoted mentions inside props.
 
+import { findTopLevelColon, splitTopLevelArgs, unquoteLiteral } from "./source-scan.ts";
+
 export type ExtractedQuery = {
 	readonly ident: string;
 	readonly tool: string;
@@ -46,51 +48,6 @@ export function extractQueryStatements(source: string): ExtractedQuery[] {
 	return results;
 }
 
-function splitTopLevelArgs(input: string): string[] {
-	const parts: string[] = [];
-	let depthParen = 0;
-	let depthBrace = 0;
-	let depthBracket = 0;
-	let quote: string | null = null;
-	let escaped = false;
-	let start = 0;
-
-	for (let i = 0; i < input.length; i++) {
-		const ch = input[i]!;
-		if (quote) {
-			if (escaped) {
-				escaped = false;
-			} else if (ch === "\\") {
-				escaped = true;
-			} else if (ch === quote) {
-				quote = null;
-			}
-			continue;
-		}
-		if (ch === '"' || ch === "'") {
-			quote = ch;
-		} else if (ch === "(") {
-			depthParen++;
-		} else if (ch === ")") {
-			depthParen--;
-		} else if (ch === "{") {
-			depthBrace++;
-		} else if (ch === "}") {
-			depthBrace--;
-		} else if (ch === "[") {
-			depthBracket++;
-		} else if (ch === "]") {
-			depthBracket--;
-		} else if (ch === "," && depthParen === 0 && depthBrace === 0 && depthBracket === 0) {
-			parts.push(input.slice(start, i).trim());
-			start = i + 1;
-		}
-	}
-	const tail = input.slice(start).trim();
-	if (tail) parts.push(tail);
-	return parts;
-}
-
 /** Parse a safe JS-like literal (string, number, boolean, null, object with unquoted keys, array). */
 function parseLiteral(raw: string): unknown {
 	const trimmed = raw.trim();
@@ -99,16 +56,8 @@ function parseLiteral(raw: string): unknown {
 	if (trimmed === "false") return false;
 	if (trimmed === "null") return null;
 	if (/^-?\d+(?:\.\d+)?$/.test(trimmed)) return Number(trimmed);
-	if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
-		try {
-			const normalized = trimmed.startsWith("'")
-				? `"${trimmed.slice(1, -1).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`
-				: trimmed;
-			return JSON.parse(normalized);
-		} catch {
-			return trimmed.slice(1, -1);
-		}
-	}
+	const strVal = unquoteLiteral(trimmed);
+	if (strVal !== null) return strVal;
 	if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
 		const body = trimmed.slice(1, -1).trim();
 		if (!body) return {};
@@ -118,10 +67,7 @@ function parseLiteral(raw: string): unknown {
 			if (colonIdx === -1) continue;
 			const rawKey = entry.slice(0, colonIdx).trim();
 			const rawVal = entry.slice(colonIdx + 1).trim();
-			const key =
-				(rawKey.startsWith('"') && rawKey.endsWith('"')) || (rawKey.startsWith("'") && rawKey.endsWith("'"))
-					? String(parseLiteral(rawKey))
-					: rawKey;
+			const key = unquoteLiteral(rawKey) ?? rawKey;
 			out[key] = parseLiteral(rawVal);
 		}
 		return out;
@@ -132,21 +78,4 @@ function parseLiteral(raw: string): unknown {
 		return splitTopLevelArgs(body).map(parseLiteral);
 	}
 	return undefined;
-}
-
-function findTopLevelColon(input: string): number {
-	let quote: string | null = null;
-	let escaped = false;
-	for (let i = 0; i < input.length; i++) {
-		const ch = input[i]!;
-		if (quote) {
-			if (escaped) escaped = false;
-			else if (ch === "\\") escaped = true;
-			else if (ch === quote) quote = null;
-			continue;
-		}
-		if (ch === '"' || ch === "'") quote = ch;
-		else if (ch === ":") return i;
-	}
-	return -1;
 }

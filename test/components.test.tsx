@@ -6,26 +6,23 @@ import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { AcceptanceView } from "../src/components/acceptance-view.tsx";
+import { AccordionView } from "../src/components/accordion-view.tsx";
 import { ChoicesView } from "../src/components/choices-view.tsx";
 import { CodeTourView } from "../src/components/code-tour-view.tsx";
-import {
-	AccordionView,
-	buildSparklinePoints,
-	JsonView,
-	KeyValueView,
-	StatView,
-	TabsView,
-} from "../src/components/dashboard-views.tsx";
 import { DecisionView } from "../src/components/decision-view.tsx";
 import { DiffView } from "../src/components/diff-view.tsx";
 import { GitChangesView } from "../src/components/git-changes-view.tsx";
+import { JsonView } from "../src/components/json-view.tsx";
+import { KeyValueView } from "../src/components/key-value-view.tsx";
 import { inferLocalMediaKind, isSafeLocalMediaPath, LocalMediaView } from "../src/components/local-media-view.tsx";
 import { type GenuiMermaidApi, MermaidView } from "../src/components/mermaid-view.tsx";
 import { PlanView } from "../src/components/plan-view.tsx";
 import { SessionCardView } from "../src/components/session-card-view.tsx";
+import { buildSparklinePoints, StatView } from "../src/components/stat-view.tsx";
+import { TabsView } from "../src/components/tabs-view.tsx";
 import { TestsView } from "../src/components/tests-view.tsx";
 import { GenuiHostContext, type GenuiHostContextValue } from "../src/web/host-context.tsx";
-import { stripAnsi } from "../src/web/live-tools.ts";
+import { stripAnsi } from "../src/web/terminal-tool.ts";
 
 function makeMockHost(overrides: Partial<GenuiHostContextValue> = {}) {
 	const calls = {

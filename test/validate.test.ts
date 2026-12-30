@@ -4,8 +4,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { buildGuide, isMainConversation, PROMPT_SUMMARY } from "../src/openui/guide.ts";
 import { languageFromPath } from "../src/openui/language.ts";
+import { getComponentPropIndex } from "../src/openui/schema-props.ts";
 import { findSecretInputs } from "../src/openui/secrets.ts";
 import { patchCardSource, validateCardSource } from "../src/openui/validate.ts";
+import { computeLiveToolNeeds } from "../src/web/live-tools.ts";
 
 describe("validateCardSource", () => {
 	it("accepts all 8 dev-native components (including Mermaid) and custom Pi Roam actions", () => {
@@ -193,5 +195,58 @@ termOut = Code(t.output, "text")`;
 		assert.match(p1Guide, /Choices\(title\?/);
 		assert.match(p1Guide, /SessionCard\(sessionId/);
 		assert.match(p1Guide, /Query\("terminal"/);
+	});
+
+	it("rejects external or unsafe LocalMedia paths at the worker validation boundary", () => {
+		for (const badPath of [
+			"https://example.com/pic.png",
+			"http://localhost:8080/a.png",
+			"javascript:alert(1)",
+			"data:image/png;base64,AAAA",
+			"//cdn.example.com/img.png",
+		]) {
+			const res = validateCardSource(`root = Col([LocalMedia(${JSON.stringify(badPath)})])`);
+			assert.equal(res.ok, false, `expected LocalMedia(${badPath}) to be rejected`);
+			if (!res.ok) {
+				assert.match(res.errors.join(" "), /Unsafe LocalMedia path/);
+			}
+		}
+
+		const okRes = validateCardSource(`root = Col([LocalMedia("screenshots/build.png", "Build")])`);
+		assert.equal(okRes.ok, true, okRes.ok ? "" : okRes.errors.join("\n"));
+	});
+
+	it("derives positional prop indices from OPENUI_SCHEMA without hardcoded drift", () => {
+		assert.equal(getComponentPropIndex("Input", "value"), 0);
+		assert.equal(getComponentPropIndex("Input", "label"), 1);
+		assert.equal(getComponentPropIndex("Input", "type"), 2);
+		assert.equal(getComponentPropIndex("Input", "placeholder"), 3);
+		assert.equal(getComponentPropIndex("TextArea", "label"), 1);
+		assert.equal(getComponentPropIndex("TextArea", "placeholder"), 2);
+		assert.equal(getComponentPropIndex("Select", "label"), 2);
+		assert.equal(getComponentPropIndex("RadioGroup", "label"), 2);
+		assert.equal(getComponentPropIndex("Slider", "label"), 4);
+		assert.equal(getComponentPropIndex("SegmentedControl", "label"), 4);
+		assert.equal(getComponentPropIndex("LocalMedia", "path"), 0);
+		assert.equal(getComponentPropIndex("Button", "action"), 1);
+	});
+
+	it("computes live tool needs consistently for both rendered cards and alert pollers", () => {
+		const sources = [
+			`root = Col([Diff("src/a.ts"), LocalMedia("out.png")])`,
+			`t = Query("terminal", {}, {output: ""})\nroot = Col([Code(t.output)])`,
+		];
+		assert.deepEqual(computeLiveToolNeeds(sources, { includeComponentReads: false }), {
+			needVcs: false,
+			needFiles: false,
+			needSession: false,
+			needTerminal: true,
+		});
+		assert.deepEqual(computeLiveToolNeeds(sources, { includeComponentReads: true }), {
+			needVcs: true,
+			needFiles: true,
+			needSession: false,
+			needTerminal: true,
+		});
 	});
 });

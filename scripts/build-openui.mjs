@@ -1,8 +1,9 @@
 // Builds two artifacts in src/generated/:
 // 1. openui-web.js + openui-web.d.ts: Direct-DOM OpenUI runtime with Pi Roam CSP-safe style sheets
-//    and MathML math output, with React and @earendil-works/* kept external.
-// 2. openui-schema.json: Extended LibraryJSONSchema (OpenUI core minus unsafe components + our
-//    7 dev-native components and 3 custom Pi Roam actions) for zero-React worker/server validation.
+//    and Elanor code/math delegation, with React and @earendil-works/* kept external.
+// 2. openui-schema.json + openui-schema.ts: Extended LibraryJSONSchema (OpenUI core minus unsafe
+//    components + our dev-native & dashboard components and custom Pi Roam actions) for zero-React
+//    worker/server validation.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -42,52 +43,73 @@ const externalHostPlugin = {
 
 const curatedIconsPath = path.join(rootDir, "src", "openui", "curated-icons.ts");
 
+const slimInterceptHits = {
+	lucideDynamicImports: 0,
+	intelligentUiCode: 0,
+	reactComponentsCodeBlock: 0,
+	intelligentUiMath: 0,
+	reactComponentsMathRenderer: 0,
+};
+
 const slimOpenuiPlugin = {
 	name: "slim-openui",
 	setup({ onResolve, onLoad }) {
 		// 1. Replace lucide-react/dynamicIconImports (~1,500 icons) with our curated ~115-icon map.
-		onResolve({ filter: /lucideDynamicImports\.mjs$/ }, () => ({
-			path: curatedIconsPath,
-		}));
+		onResolve({ filter: /lucideDynamicImports\.mjs$/ }, () => {
+			slimInterceptHits.lucideDynamicImports++;
+			return { path: curatedIconsPath };
+		});
 
 		// 2. Delegate OpenUI's Code & CodeBlock to Pi Roam's native Elanor CodeBlock (drops Prism/refractor/hljs).
-		onLoad({ filter: /@openuidev\/intelligent-ui-library\/dist\/components\/Code\/Code\.mjs$/ }, () => ({
-			contents: `import { createElement } from "react";
+		onLoad({ filter: /@openuidev\/intelligent-ui-library\/dist\/components\/Code\/Code\.mjs$/ }, () => {
+			slimInterceptHits.intelligentUiCode++;
+			return {
+				contents: `import { createElement } from "react";
 import { CodeBlock } from "@earendil-works/elanor-markdown/react";
 export function Code({ code, language }) {
 	return createElement(CodeBlock, { code: code ?? "", language: language || undefined });
 }
 `,
-			loader: "js",
-		}));
+				loader: "js",
+			};
+		});
 
-		onLoad({ filter: /@openuidev\/react-components\/dist\/components\/CodeBlock\/CodeBlock\.mjs$/ }, () => ({
-			contents: `import { createElement } from "react";
+		onLoad({ filter: /@openuidev\/react-components\/dist\/components\/CodeBlock\/CodeBlock\.mjs$/ }, () => {
+			slimInterceptHits.reactComponentsCodeBlock++;
+			return {
+				contents: `import { createElement } from "react";
 import { CodeBlock as ElanorCodeBlock } from "@earendil-works/elanor-markdown/react";
 export function CodeBlock({ language, codeString }) {
 	return createElement(ElanorCodeBlock, { code: codeString ?? "", language: language || undefined });
 }
 `,
-			loader: "js",
-		}));
+				loader: "js",
+			};
+		});
 
 		// 3. Delegate OpenUI's Math to Pi Roam's native Elanor Formula (drops both copies of KaTeX).
-		onLoad({ filter: /@openuidev\/intelligent-ui-library\/dist\/components\/Math\/Math\.mjs$/ }, () => ({
-			contents: `import { createElement } from "react";
+		onLoad({ filter: /@openuidev\/intelligent-ui-library\/dist\/components\/Math\/Math\.mjs$/ }, () => {
+			slimInterceptHits.intelligentUiMath++;
+			return {
+				contents: `import { createElement } from "react";
 import { Formula } from "@earendil-works/elanor-markdown/react";
 export function MathBlock({ tex, inline }) {
 	return createElement(Formula, { tex: tex ?? "", layout: inline ? "inline" : "block" });
 }
 `,
-			loader: "js",
-		}));
+				loader: "js",
+			};
+		});
 
 		onLoad(
 			{ filter: /@openuidev\/react-components\/dist\/components\/TextContentWrapper\/mathRenderer\.mjs$/ },
-			() => ({
-				contents: `export default function noopMathRenderer() { return (tree) => tree; }\n`,
-				loader: "js",
-			}),
+			() => {
+				slimInterceptHits.reactComponentsMathRenderer++;
+				return {
+					contents: `export default function noopMathRenderer() { return (tree) => tree; }\n`,
+					loader: "js",
+				};
+			},
 		);
 	},
 };
@@ -138,6 +160,15 @@ await build({
 	},
 	plugins: [pageReactPlugin, externalHostPlugin, slimOpenuiPlugin, cspPatchPlugin],
 });
+
+const missedIntercepts = Object.entries(slimInterceptHits)
+	.filter(([, count]) => count === 0)
+	.map(([name]) => name);
+if (missedIntercepts.length > 0) {
+	throw new Error(
+		`slimOpenuiPlugin failed: expected intercepts fired 0 times (${missedIntercepts.join(", ")}). Upstream OpenUI package paths may have changed.`,
+	);
+}
 
 writeFileSync(
 	path.join(outDir, "openui-web.d.ts"),
@@ -201,5 +232,9 @@ writeFileSync(
 );
 
 console.log(
-	`Built openui-web.js and openui-schema.json (${Object.keys(extended.components).length} components, ${Object.keys(extended.actions ?? {}).length} custom actions).`,
+	`Built openui-web.js and openui-schema.json (${Object.keys(extended.components).length} components, ${Object.keys(extended.actions ?? {}).length} custom actions; slim intercepts: ${Object.entries(
+		slimInterceptHits,
+	)
+		.map(([k, v]) => `${k}=${v}`)
+		.join(", ")}).`,
 );

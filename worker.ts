@@ -40,8 +40,13 @@ import {
 } from "./contract.ts";
 import { GenuiCardEntry, genuiPlugin } from "./plugin.ts";
 import { validateAlertExpression } from "./src/openui/alert-expr.ts";
+import { DEV_COMPONENT_SPECS, LIVE_QUERY_TOOLS } from "./src/openui/dev-specs.ts";
 import { buildGuide, isMainConversation, PROMPT_SUMMARY } from "./src/openui/guide.ts";
 import { patchCardSource, validateCardSource } from "./src/openui/validate.ts";
+
+const COMPONENT_NAMES_LIST = DEV_COMPONENT_SPECS.map((s) => s.name).join(", ");
+const QUERY_TOOLS_PIPE = LIVE_QUERY_TOOLS.map((t) => `'${t}'`).join("|");
+const QUERY_TOOLS_SLASH = LIVE_QUERY_TOOLS.join("/");
 
 const ALERT_PARAMS = {
 	alertWhen: opt(str({ max: MAX_ALERT_EXPR_CHARS })),
@@ -53,6 +58,18 @@ function checkAlertWhen(alertWhen: string | undefined) {
 	if (!alertWhen) return null;
 	const err = validateAlertExpression(alertWhen);
 	return err ? answered({ ok: false, errors: [`Invalid alertWhen: ${err}`] } as JsonValue) : null;
+}
+
+function cardWriteResponse(
+	base: Record<string, unknown>,
+	validation?: { readonly queries: readonly string[]; readonly warnings: readonly string[] },
+) {
+	return answered({
+		ok: true,
+		...base,
+		...(validation ? { queries: [...validation.queries] } : {}),
+		...(validation && validation.warnings.length > 0 ? { warnings: [...validation.warnings] } : {}),
+	} as JsonValue);
 }
 
 type ChordCtx = Parameters<Parameters<typeof chord>[0]>[0];
@@ -69,8 +86,7 @@ function genuiTools(session: SessionId) {
 	return {
 		guide: defineTool({
 			name: agentTool(GenuiToolsKind.name, "guide"),
-			description:
-				"Read OpenUI Lang syntax, dev-native & dashboard component signatures (Diff, Tests, Acceptance, Decision, Choices, GitChanges, Plan, CodeTour, Mermaid, LocalMedia, SessionCard, Tabs, Accordion, Stat, KeyValue, Json), expression helpers (lists, stats, dates, text), and live Query('git'|'file'|'session'|'terminal') docs. Pass `parts` to fetch specific parts; omit for the index and basics.",
+			description: `Read OpenUI Lang syntax, dev-native & dashboard component signatures (${COMPONENT_NAMES_LIST}), expression helpers (lists, stats, dates, text), and live Query(${QUERY_TOOLS_PIPE}) docs. Pass \`parts\` to fetch specific parts; omit for the index and basics.`,
 			parameters: obj({
 				parts: opt(arr(str({ min: 1, max: 64 }))),
 			}),
@@ -138,15 +154,15 @@ function genuiTools(session: SessionId) {
 					});
 				}, context);
 
-				return answered({
-					ok: true,
-					cardId: stored.id,
-					revision: stored.revision,
-					pinned: stored.pinned,
-					queries: [...check.queries],
-					...(check.warnings.length > 0 ? { warnings: [...check.warnings] } : {}),
-					note: "Shown inline in the transcript. Don't repeat its contents in prose.",
-				} as JsonValue);
+				return cardWriteResponse(
+					{
+						cardId: stored.id,
+						revision: stored.revision,
+						pinned: stored.pinned,
+						note: "Shown inline in the transcript. Don't repeat its contents in prose.",
+					},
+					check,
+				);
 			},
 		}),
 
@@ -177,11 +193,13 @@ function genuiTools(session: SessionId) {
 
 				const nextSource =
 					card !== undefined ? card : patch !== undefined ? patchCardSource(existing.source, patch) : undefined;
+				let validation: { readonly queries: readonly string[]; readonly warnings: readonly string[] } | undefined;
 				if (nextSource !== undefined) {
 					const check = validateCardSource(nextSource);
 					if (!check.ok) {
 						return answered({ ok: false, errors: [...check.errors] } as JsonValue);
 					}
+					validation = check;
 				}
 				const alertErr = checkAlertWhen(alertWhen);
 				if (alertErr) return alertErr;
@@ -205,13 +223,15 @@ function genuiTools(session: SessionId) {
 					context,
 				);
 
-				return answered({
-					ok: true,
-					cardId: updated.id,
-					revision: updated.revision,
-					pinned: updated.pinned,
-					alert: updated.alert,
-				} as JsonValue);
+				return cardWriteResponse(
+					{
+						cardId: updated.id,
+						revision: updated.revision,
+						pinned: updated.pinned,
+						alert: updated.alert,
+					},
+					validation,
+				);
 			},
 		}),
 
@@ -255,14 +275,15 @@ function genuiTools(session: SessionId) {
 							),
 						context,
 					);
-					return answered({
-						ok: true,
-						cardId: stored.id,
-						revision: stored.revision,
-						pinned: true,
-						queries: [...check.queries],
-						alert: stored.alert,
-					} as JsonValue);
+					return cardWriteResponse(
+						{
+							cardId: stored.id,
+							revision: stored.revision,
+							pinned: true,
+							alert: stored.alert,
+						},
+						check,
+					);
 				}
 
 				if (!id) {
@@ -373,8 +394,7 @@ function genuiTools(session: SessionId) {
 
 export default defineFacet((host, self) => {
 	switchesTools(self, GenuiToolsKind, {
-		description:
-			"GenUI: direct-DOM OpenUI cards inline in chat and pinned in a live session pane, with dev-native components (Diff, Tests, Acceptance, Decision, GitChanges, Plan, CodeTour, Mermaid), server-backed state, and live git/file/session data.",
+		description: `GenUI: direct-DOM OpenUI cards inline in chat and pinned in a live session pane, with dev-native & dashboard components (${COMPONENT_NAMES_LIST}), server-backed state, and live ${QUERY_TOOLS_SLASH} data.`,
 		names: GENUI_SWITCHES,
 		seed: "GenUI",
 	});

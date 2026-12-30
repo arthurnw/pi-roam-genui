@@ -5,18 +5,15 @@ import { createParser, mergeStatements } from "@openuidev/lang-core";
 import { MAX_CARD_CHARS } from "../../contract.ts";
 import { OPENUI_SCHEMA } from "../generated/openui-schema.ts";
 import { LIVE_QUERY_TOOLS } from "./dev-specs.ts";
+import { isSafeLocalMediaPath } from "./local-media.ts";
 import { extractQueryStatements } from "./query-extract.ts";
-import { findComponentCalls, findSecretInputs, splitCallArgs } from "./secrets.ts";
+import { getComponentArg, getComponentRequiredProps } from "./schema-props.ts";
+import { findSecretInputs } from "./secrets.ts";
+import { findComponentCalls, splitTopLevelArgs, stripStringLiterals, unquoteLiteral } from "./source-scan.ts";
 
 const ALLOWED_QUERIES = new Set<string>(LIVE_QUERY_TOOLS);
 
 const PURE_LIST_HELPERS = new Set(["Append", "Prepend", "Concat", "Remove", "RemoveAt", "Toggle", "Update"]);
-
-type SchemaDef = {
-	readonly required?: readonly string[];
-};
-
-const SCHEMA_DEFS = (OPENUI_SCHEMA as unknown as { readonly $defs?: Record<string, SchemaDef> }).$defs ?? {};
 
 let cachedParser: ReturnType<typeof createParser> | undefined;
 
@@ -36,38 +33,6 @@ function extractQueryTools(source: string): string[] {
 	return [...new Set(extractQueryStatements(source).map((q) => q.tool))];
 }
 
-/** Replace string literal contents with spaces so regex checks never match inside quoted text. */
-function stripStringLiterals(source: string): string {
-	let out = "";
-	let quote: '"' | "'" | null = null;
-	let escaped = false;
-	for (let i = 0; i < source.length; i++) {
-		const ch = source[i]!;
-		if (quote) {
-			if (escaped) {
-				escaped = false;
-				out += " ";
-			} else if (ch === "\\") {
-				escaped = true;
-				out += " ";
-			} else if (ch === quote) {
-				quote = null;
-				out += ch;
-			} else {
-				out += ch === "\n" ? "\n" : " ";
-			}
-			continue;
-		}
-		if (ch === '"' || ch === "'") {
-			quote = ch;
-			out += ch;
-			continue;
-		}
-		out += ch;
-	}
-	return out;
-}
-
 /**
  * Returns true if a parser error is a harmless optional-prop type mismatch or excess-args warning
  * that OpenUI renders gracefully without needing an agent retry turn.
@@ -82,9 +47,8 @@ function isHarmlessParserDiagnostic(err: {
 		const match = /^\/([^/]+)$/.exec(err.path);
 		if (match) {
 			const field = match[1]!;
-			const def = SCHEMA_DEFS[err.component];
-			if (def) {
-				const required = def.required ?? [];
+			const required = getComponentRequiredProps(err.component);
+			if (required) {
 				return !required.includes(field);
 			}
 		}
@@ -92,7 +56,7 @@ function isHarmlessParserDiagnostic(err: {
 	return false;
 }
 
-/** Detect common OpenUI Lang semantic traps that the parser itself does not catch. */
+/** Detect common OpenUI Lang semantic traps and boundary violations that the parser itself does not catch. */
 function findSemanticTraps(source: string): string[] {
 	const errors: string[] = [];
 	const stripped = stripStringLiterals(source);
@@ -114,12 +78,18 @@ function findSemanticTraps(source: string): string[] {
 	// 3. Bare pure list helpers (`@Append`, `@Toggle`, `@Remove`, etc.) passed directly as an action without `@Set`.
 	const actionBearingCalls = findComponentCalls(source, ["Button", "IconButton", "Pressable", "Action"]);
 	for (const call of actionBearingCalls) {
-		const candidates = call.name === "Action" ? call.args : call.args[1] ? [call.args[1]] : [];
+		const candidates =
+			call.name === "Action"
+				? call.args
+				: (() => {
+						const actionArg = getComponentArg(call, "action");
+						return actionArg ? [actionArg] : [];
+					})();
 		for (const expr of candidates) {
 			// Unwrap Action([...]) array items while respecting nested call arguments.
 			const items =
 				call.name === "Action" && expr.startsWith("[") && expr.endsWith("]")
-					? splitCallArgs(expr.slice(1, -1))
+					? splitTopLevelArgs(expr.slice(1, -1))
 					: [expr.trim()];
 			for (const item of items) {
 				const bareMatch = /^@([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(item);
@@ -130,6 +100,16 @@ function findSemanticTraps(source: string): string[] {
 					);
 				}
 			}
+		}
+	}
+
+	// 4. Reject external or unsafe URLs in LocalMedia(...) at the worker boundary.
+	for (const call of findComponentCalls(source, ["LocalMedia"])) {
+		const pathLiteral = unquoteLiteral(getComponentArg(call, "path"));
+		if (pathLiteral !== null && !isSafeLocalMediaPath(pathLiteral)) {
+			errors.push(
+				`Unsafe LocalMedia path "${pathLiteral}": LocalMedia only accepts local workspace or uploads file paths (external URLs and URI schemes are blocked).`,
+			);
 		}
 	}
 
