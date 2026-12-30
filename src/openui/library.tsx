@@ -8,6 +8,7 @@ import { CodeTourView } from "../components/code-tour-view.tsx";
 import { DecisionView } from "../components/decision-view.tsx";
 import { DiffView } from "../components/diff-view.tsx";
 import { GitChangesView } from "../components/git-changes-view.tsx";
+import { MermaidView } from "../components/mermaid-view.tsx";
 import { PlanView } from "../components/plan-view.tsx";
 import { TestsView } from "../components/tests-view.tsx";
 import { baseOpenuiLibrary, defineAction, defineComponent } from "../generated/openui-web.js";
@@ -27,6 +28,7 @@ const DEV_COMPONENT_VIEWS: Record<DevComponentName, ComponentType<never>> = {
 	GitChanges: GitChangesView,
 	Plan: PlanView,
 	CodeTour: CodeTourView,
+	Mermaid: MermaidView,
 };
 
 const devComponents = DEV_COMPONENT_SPECS.map((spec) => {

@@ -4,9 +4,11 @@
 import { DEV_COMPONENT_SPECS } from "./dev-specs.ts";
 
 export const PROMPT_SUMMARY = `## GenUI (anw__genui__tools)
-Use interactive OpenUI cards when structured visuals beat prose (diffs, test/acceptance reports, weighted decisions, live git/session/file dashboards, calculators, charts, forms, code tours).
+Use interactive OpenUI cards when structured visuals beat prose (Mermaid diagrams, diffs, test/acceptance reports, weighted decisions, live git/session/file dashboards, calculators, charts, forms, code tours).
 - Inline cards appear right in the chat (\`draw\`); pinned cards live in the session's **Pinned Cards** pane (\`pin\` or \`draw({ pin: true })\`) — use pins sparingly for live monitors (e.g. CI, git status, active plan).
 - Call \`guide({ parts: [...] })\` first for component signatures, dev components, and live \`Query()\` syntax.
+- For architecture, dataflow, sequence, or state diagrams, use \`Mermaid(chart, title?)\` — NEVER fake flowcharts by stacking \`Card\`s with \`↓\` text arrows.
+- Keep layouts compact and scannable: avoid unnecessary nested \`Card\`-inside-\`Card\` wrapping, and omit \`padding\`/\`gap\` (or use small 4px-step numbers like \`2\`–\`3\`, never pixel counts like \`12\` or \`16\`).
 - All card state is server-backed across devices; you can update cards in place (\`update\`) and read user edits (\`read\` / \`list\`).
 - Keep short answers in plain text. After calling \`draw\`, don't repeat the card's full content in prose.`;
 
@@ -15,6 +17,10 @@ const BASICS = `### OpenUI Lang basics
 - Args are positional in the order shown (\`null\` skips optional middle args; omit trailing optionals).
 - \`$x = literal\` declares reactive user state (persisted to server!). Computed values use plain names without \`$\`.
 - Expressions: \`+ - * / % == != > < >= <= && || ! a ? b : c\`, \`list[0]\`, \`row.field\`, \`rows.field\`.
+- **Layout & density rules:**
+  - \`gap\` and \`padding\` take **4px steps** (\`1=4px, 2=8px, 3=12px\`) — omit them for compact defaults; NEVER pass \`12\` or \`16\` thinking they are pixels!
+  - Avoid unnecessary nested \`Card\`-inside-\`Card\` wrapping (inline cards already sit inside a framed card). Use \`Divider()\`, \`Row\`, \`Grid\`, or \`Table\` for structure.
+  - For architecture, dataflow, sequence, state, or ER diagrams, ALWAYS use \`Mermaid(chart, title?)\` — NEVER stack \`Card\`s with literal \`↓\` text arrows between them.
 - Core containers & text (always available):
   - \`Col([children], gap?, align?)\`, \`Row([children], gap?, align?:start|center|end|stretch, justify?:start|center|end|between, wrap?)\`
   - \`Card([children], variant?:outline|soft, gap?, padding?)\`, \`Grid([children], columns?, minChildWidth?, gap?)\`, \`Box([children], ...)\`
@@ -59,6 +65,13 @@ const PARTS: Record<string, string> = {
   Guided multi-file code walkthrough with step list, Prev/Next controls, line-numbered snippet, and "Open at line" link.
   steps: [{ title, file, startLine?, endLine?, note, code? }]
   If \`code\` is omitted, the component reads the live file range from Pi Files automatically!`,
+
+	Mermaid: `Mermaid(chart, title?)
+  Theme-aware SVG diagram rendered with Mermaid (light/dark + anw.themes), with crisp connectors, zoom controls, scroll on narrow viewports, and copy-source button.
+  Use for ALL architecture, dataflow, sequence, state, ER, and class diagrams — NEVER fake flowcharts with stacked Cards and ↓ text arrows.
+  Example:
+    root = Col([diagram])
+    diagram = Mermaid("flowchart TD\\n  A[Plugins] -->|contribute| B[Chord Registry]\\n  B -->|compose| C[Unified Rail]", "Registry flow")`,
 
 	// Live host data queries
 	Query: `### Live Host Data via OpenUI Query()

@@ -67,7 +67,7 @@ function genuiTools(session: SessionId) {
 		guide: defineTool({
 			name: agentTool(GenuiToolsKind.name, "guide"),
 			description:
-				"Read OpenUI Lang syntax, dev-native component signatures (Diff, Tests, Acceptance, Decision, GitChanges, Plan, CodeTour), and live Query('git'|'file'|'session') docs. Pass `parts` to fetch specific parts; omit for the index and basics.",
+				"Read OpenUI Lang syntax, dev-native component signatures (Diff, Tests, Acceptance, Decision, GitChanges, Plan, CodeTour, Mermaid), and live Query('git'|'file'|'session') docs. Pass `parts` to fetch specific parts; omit for the index and basics.",
 			parameters: obj({
 				parts: opt(arr(str({ min: 1, max: 64 }))),
 			}),
@@ -365,7 +365,7 @@ function genuiTools(session: SessionId) {
 export default defineFacet((host, self) => {
 	switchesTools(self, GenuiToolsKind, {
 		description:
-			"GenUI: direct-DOM OpenUI cards inline in chat and pinned in a live session pane, with dev-native components (Diff, Tests, Acceptance, Decision, GitChanges, Plan, CodeTour), server-backed state, and live git/file/session data.",
+			"GenUI: direct-DOM OpenUI cards inline in chat and pinned in a live session pane, with dev-native components (Diff, Tests, Acceptance, Decision, GitChanges, Plan, CodeTour, Mermaid), server-backed state, and live git/file/session data.",
 		names: GENUI_SWITCHES,
 		seed: "GenUI",
 	});

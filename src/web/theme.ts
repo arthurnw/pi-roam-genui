@@ -32,7 +32,7 @@ const BASE_THEME: NonNullable<ThemeProviderProps["lightTheme"]> = {
 	dangerBackground: color("background-fill-secondary-negative"),
 	textNeutralPrimary: color("text-primary"),
 	textNeutralSecondary: color("text-secondary"),
-	textNeutralTertiary: ink(45),
+	textNeutralTertiary: ink(62),
 	textNeutralLink: color("text-link"),
 	textAccentPrimary: color("text-on-primary-fill"),
 	textInfoPrimary: color("text-on-secondary-fill-information"),
@@ -58,7 +58,22 @@ const BASE_THEME: NonNullable<ThemeProviderProps["lightTheme"]> = {
 	radius2xl: SURFACE,
 	radius3xl: SURFACE,
 	radius4xl: SURFACE,
-	spaceL: "16px",
+	spaceL: "12px",
+	intelligentMono: "var(--primitive-font-family-mono)",
+	intelligentSpaceTight: "2px",
+	intelligentSpaceInner: "4px",
+	intelligentSpaceGroup: "8px",
+	intelligentSpaceGroupLg: "10px",
+	intelligentSpaceSection: "12px",
+	intelligentControlGap: "6px",
+	intelligentFieldGap: "12px",
+	intelligentActionGap: "16px",
+	intelligentRadiusSm: "6px",
+	intelligentRadiusMd: "8px",
+	intelligentRadiusLg: "10px",
+	intelligentRadiusXl: "10px",
+	intelligentMuted: ink(72),
+	intelligentFaint: ink(60),
 	shadowS: "none",
 	shadowM: "none",
 	shadowL: "var(--semantic-shadow-popup)",
@@ -108,38 +123,77 @@ export function currentColorScheme(): "light" | "dark" {
 	return "light";
 }
 
+export function currentThemeSignature(): string {
+	const scheme = currentColorScheme();
+	if (typeof document === "undefined") return scheme;
+	const root = document.documentElement;
+	return [
+		scheme,
+		root.getAttribute("data-theme") ?? "",
+		root.getAttribute("data-color-scheme") ?? "",
+		root.getAttribute("data-anw-theme") ?? "",
+		root.className,
+		root.style.cssText,
+	].join("|");
+}
+
 const schemeListeners = new Set<() => void>();
+const themeListeners = new Set<() => void>();
 let sharedScheme: "light" | "dark" = "light";
+let sharedSignature = "light";
 let sharedObserver: MutationObserver | null = null;
 let sharedMq: MediaQueryList | null = null;
 
 function handleSchemeMutation(): void {
-	const next = currentColorScheme();
-	if (next === sharedScheme) return;
-	sharedScheme = next;
-	for (const fn of schemeListeners) fn();
+	const nextScheme = currentColorScheme();
+	if (nextScheme !== sharedScheme) {
+		sharedScheme = nextScheme;
+		for (const fn of schemeListeners) fn();
+	}
+	const nextSig = currentThemeSignature();
+	if (nextSig !== sharedSignature) {
+		sharedSignature = nextSig;
+		for (const fn of themeListeners) fn();
+	}
+}
+
+function ensureSharedObserver(): void {
+	if (sharedObserver || typeof document === "undefined") return;
+	sharedScheme = currentColorScheme();
+	sharedSignature = currentThemeSignature();
+	sharedObserver = new MutationObserver(handleSchemeMutation);
+	sharedObserver.observe(document.documentElement, {
+		attributes: true,
+		attributeFilter: ["data-theme", "data-color-scheme", "data-anw-theme", "class", "style"],
+	});
+	sharedMq = typeof window !== "undefined" ? (window.matchMedia?.("(prefers-color-scheme: dark)") ?? null) : null;
+	sharedMq?.addEventListener("change", handleSchemeMutation);
+}
+
+function releaseSharedObserverIfUnused(): void {
+	if (schemeListeners.size > 0 || themeListeners.size > 0) return;
+	sharedObserver?.disconnect();
+	sharedObserver = null;
+	sharedMq?.removeEventListener("change", handleSchemeMutation);
+	sharedMq = null;
 }
 
 export function subscribeColorScheme(onChange: () => void): () => void {
 	if (typeof document === "undefined") return () => {};
-	if (schemeListeners.size === 0) {
-		sharedScheme = currentColorScheme();
-		sharedObserver = new MutationObserver(handleSchemeMutation);
-		sharedObserver.observe(document.documentElement, {
-			attributes: true,
-			attributeFilter: ["data-theme", "data-color-scheme", "class", "style"],
-		});
-		sharedMq = typeof window !== "undefined" ? (window.matchMedia?.("(prefers-color-scheme: dark)") ?? null) : null;
-		sharedMq?.addEventListener("change", handleSchemeMutation);
-	}
+	ensureSharedObserver();
 	schemeListeners.add(onChange);
 	return () => {
 		schemeListeners.delete(onChange);
-		if (schemeListeners.size === 0) {
-			sharedObserver?.disconnect();
-			sharedObserver = null;
-			sharedMq?.removeEventListener("change", handleSchemeMutation);
-			sharedMq = null;
-		}
+		releaseSharedObserverIfUnused();
+	};
+}
+
+export function subscribeThemeSignature(onChange: () => void): () => void {
+	if (typeof document === "undefined") return () => {};
+	ensureSharedObserver();
+	themeListeners.add(onChange);
+	return () => {
+		themeListeners.delete(onChange);
+		releaseSharedObserverIfUnused();
 	};
 }

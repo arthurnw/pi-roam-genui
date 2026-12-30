@@ -1,6 +1,6 @@
-/* Theme-native styles for anw.genui (inline cards, Pinned Cards pane, and 7 dev-native components).
+/* Theme-native styles for anw.genui (inline cards, Pinned Cards pane, and 8 dev-native components).
  * Aligned with Pi Roam's Elanor semantic tokens and `svx.look` (quiet tonal separation,
- * generous breathing room, whisper hairlines only where needed, dark & light, desktop & mobile). */
+ * compact scannable density, whisper hairlines only where needed, dark & light, desktop & mobile). */
 
 .anw-genui-card {
 	--genui-surface: color-mix(
@@ -22,8 +22,8 @@
 	border: 1px solid var(--genui-hairline);
 	border-radius: var(--genui-radius-card);
 	background: var(--genui-surface);
-	padding: 12px 14px 14px;
-	margin: 12px 0;
+	padding: 10px 12px 12px;
+	margin: 10px 0;
 	color: var(--semantic-color-text-primary);
 	font-family: var(--semantic-typography-ui-primary-font-family);
 	transition:
@@ -66,9 +66,9 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 10px;
-	margin-bottom: 10px;
-	min-height: 26px;
+	gap: 8px;
+	margin-bottom: 8px;
+	min-height: 24px;
 }
 
 .anw-genui-card.is-folded .anw-genui-card-chrome {
@@ -160,6 +160,141 @@
 
 .anw-genui-renderer-body {
 	position: relative;
+}
+
+/* Tighten OpenUI Intelligent UI spacing, card nesting, and typography inside inline/pinned surfaces
+ * so cards match Pi Roam / svx.look / anw.themes density and remain crisp and scannable. */
+.anw-genui-renderer-body .openui-intelligent-card {
+	border-radius: var(--genui-radius-control);
+	font-size: var(--primitive-dimension-font-size-300, 0.8125rem);
+	line-height: 1.48;
+}
+
+.anw-genui-renderer-body .openui-intelligent-card:not([style*="padding: 0px"]) {
+	/* biome-ignore lint/complexity/noImportantStyles: overrides OpenUI Card inline padding so inline cards stay compact */
+	padding: 11px 13px !important;
+}
+
+.anw-genui-renderer-body .openui-intelligent-card .openui-intelligent-card {
+	background: var(--genui-surface-subtle);
+	border-color: var(--genui-hairline-soft);
+}
+
+.anw-genui-renderer-body .openui-intelligent-card .openui-intelligent-card:not([style*="padding: 0px"]) {
+	/* biome-ignore lint/complexity/noImportantStyles: overrides nested OpenUI Card inline padding */
+	padding: 9px 11px !important;
+}
+
+.anw-genui-renderer-body .openui-intelligent-title--size-sm {
+	font-size: var(--semantic-typography-ui-primary-font-size, 0.875rem);
+	line-height: 1.35;
+	font-weight: 600;
+}
+
+.anw-genui-renderer-body .openui-intelligent-title--size-md {
+	font-size: 0.9375rem;
+	line-height: 1.35;
+	font-weight: 600;
+}
+
+.anw-genui-renderer-body .openui-intelligent-title--size-lg {
+	font-size: 1.0625rem;
+	line-height: 1.3;
+	font-weight: 600;
+	letter-spacing: -0.015em;
+}
+
+.anw-genui-renderer-body .openui-intelligent-text--size-default,
+.anw-genui-renderer-body .openui-intelligent-text--size-md,
+.anw-genui-renderer-body .openui-intelligent-text--size-sm,
+.anw-genui-renderer-body .openui-intelligent-card > .openui-intelligent-text--size-default,
+.anw-genui-renderer-body .openui-intelligent-card > .openui-intelligent-text--size-md {
+	font-size: var(--primitive-dimension-font-size-300, 0.8125rem);
+	line-height: 1.5;
+}
+
+.anw-genui-renderer-body .openui-intelligent-text--size-xs,
+.anw-genui-renderer-body .openui-intelligent-caption {
+	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
+	line-height: 1.45;
+}
+
+.anw-genui-renderer-body .openui-intelligent-badge.openui-tag {
+	min-height: 22px;
+	padding: 2px 8px;
+	font-size: 0.6875rem;
+	line-height: 1.35;
+}
+
+.anw-genui-renderer-body .openui-separator[data-orientation="horizontal"] {
+	margin: 2px 0;
+}
+
+/* Mermaid diagram component */
+.anw-genui-mermaid-zoom {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+}
+
+.anw-genui-mermaid-zoom-label {
+	min-width: 36px;
+	text-align: center;
+	font-family: var(--primitive-font-family-mono);
+	font-size: 0.6875rem;
+	color: var(--semantic-color-text-secondary);
+}
+
+.anw-genui-mermaid-viewport {
+	overflow-x: auto;
+	overflow-y: auto;
+	max-height: 520px;
+	padding: 12px;
+	background: var(--semantic-color-background-canvas);
+	-webkit-overflow-scrolling: touch;
+}
+
+.anw-genui-mermaid-canvas {
+	display: flex;
+	justify-content: center;
+	align-items: flex-start;
+	min-width: min-content;
+}
+
+.anw-genui-mermaid-svg {
+	display: inline-flex;
+	justify-content: center;
+	transform-origin: top center;
+}
+
+.anw-genui-mermaid-svg svg {
+	max-width: 100%;
+	height: auto;
+	display: block;
+}
+
+.anw-genui-mermaid-viewport.is-zoomed .anw-genui-mermaid-svg svg {
+	max-width: none;
+}
+
+.anw-genui-mermaid-error-wrap {
+	padding: 10px 12px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.anw-genui-mermaid-error-src {
+	margin: 0;
+	padding: 8px 10px;
+	border-radius: var(--genui-radius-control);
+	background: var(--semantic-color-background-fill-secondary);
+	color: var(--semantic-color-text-secondary);
+	font-family: var(--primitive-font-family-mono);
+	font-size: 0.6875rem;
+	line-height: 1.45;
+	overflow-x: auto;
+	white-space: pre;
 }
 
 .anw-genui-source-view {
@@ -1384,8 +1519,22 @@
 
 @media (max-width: 640px) {
 	.anw-genui-card {
-		padding: 10px 12px 12px;
-		margin: 10px 0;
+		padding: 8px 10px 10px;
+		margin: 8px 0;
+	}
+
+	.anw-genui-renderer-body .openui-intelligent-card:not([style*="padding: 0px"]) {
+		/* biome-ignore lint/complexity/noImportantStyles: overrides OpenUI Card inline padding on mobile */
+		padding: 9px 11px !important;
+	}
+
+	.anw-genui-renderer-body .openui-intelligent-card .openui-intelligent-card:not([style*="padding: 0px"]) {
+		/* biome-ignore lint/complexity/noImportantStyles: overrides nested OpenUI Card inline padding on mobile */
+		padding: 8px 10px !important;
+	}
+
+	.anw-genui-mermaid-viewport {
+		padding: 8px;
 	}
 
 	.anw-genui-pane {

@@ -125,6 +125,11 @@ export const CodeTourPropsSchema = z.object({
 	steps: z.array(CodeTourStepSchema),
 });
 
+export const MermaidPropsSchema = z.object({
+	chart: z.string(),
+	title: z.string().optional(),
+});
+
 /** Custom Pi Roam actions available inside OpenUI Lang cards. */
 export const OpenFileActionSchema = z.object({
 	path: z.string(),
@@ -197,6 +202,12 @@ export const DEV_COMPONENT_SPECS = [
 		props: CodeTourPropsSchema,
 		description: "Guided multi-file code walkthrough with highlighted lines and click-to-open at line.",
 	},
+	{
+		name: "Mermaid",
+		props: MermaidPropsSchema,
+		description:
+			"Native theme-aware Mermaid SVG diagram (flowchart, sequence, state, ER, class) with crisp connectors, zoom, and scroll.",
+	},
 ] as const;
 
 export type DevComponentName = (typeof DEV_COMPONENT_SPECS)[number]["name"];
@@ -215,3 +226,4 @@ export type PlanStep = z.infer<typeof PlanStepSchema>;
 export type PlanProps = z.infer<typeof PlanPropsSchema>;
 export type CodeTourStep = z.infer<typeof CodeTourStepSchema>;
 export type CodeTourProps = z.infer<typeof CodeTourPropsSchema>;
+export type MermaidProps = z.infer<typeof MermaidPropsSchema>;

@@ -10,6 +10,7 @@ import { CodeTourView } from "../src/components/code-tour-view.tsx";
 import { DecisionView } from "../src/components/decision-view.tsx";
 import { DiffView } from "../src/components/diff-view.tsx";
 import { GitChangesView } from "../src/components/git-changes-view.tsx";
+import { type GenuiMermaidApi, MermaidView } from "../src/components/mermaid-view.tsx";
 import { PlanView } from "../src/components/plan-view.tsx";
 import { TestsView } from "../src/components/tests-view.tsx";
 import { GenuiHostContext, type GenuiHostContextValue } from "../src/web/host-context.tsx";
@@ -180,6 +181,60 @@ describe("anw.genui dev components (browser)", () => {
 		assert.match(calls.sentMessages[0]!, /Option A/);
 		assert.equal(calls.submittedSummaries.length, 1);
 		assert.match(calls.submittedSummaries[0]!, /Option A/);
+		assert.equal(page.errors.length, 0);
+	});
+
+	it("renders MermaidView with SVG output, zoom controls, copy source, and syntax error fallback", async () => {
+		const page = await componentPage();
+		const copied: string[] = [];
+		const { host } = makeMockHost({
+			copyText: async (text) => {
+				copied.push(text);
+				return true;
+			},
+		});
+
+		const mockMermaid: GenuiMermaidApi = {
+			initialize: () => {},
+			render: async (_id, text) => {
+				if (text.includes("BROKEN")) {
+					throw new Error("Parse error on line 1");
+				}
+				return {
+					svg: `<svg data-testid="rendered-mmd" viewBox="0 0 120 40"><rect class="basic label-container" width="100" height="30"/><text>Flow OK</text></svg>`,
+				};
+			},
+		};
+		const loadMermaid = async () => mockMermaid;
+
+		page.render(
+			<GenuiHostContext.Provider value={host}>
+				<div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+					<MermaidView
+						chart={"flowchart TD\n  A[Plugins] --> B[Registry]"}
+						loadMermaid={loadMermaid}
+						title="Registry Flow"
+					/>
+					<MermaidView chart="BROKEN SYNTAX" loadMermaid={loadMermaid} title="Broken Diagram" />
+				</div>
+			</GenuiHostContext.Provider>,
+		);
+
+		assert.ok(await page.screen.findByText("Registry Flow"));
+		assert.ok(await page.screen.findByText("Flow OK"));
+		assert.ok(await page.screen.findByText(/Mermaid diagram error: Parse error on line 1/));
+
+		// Zoom in -> 125%, then reset -> 100%
+		await page.user.click(page.screen.getByLabelText("Zoom in"));
+		assert.ok(await page.screen.findByText("125%"));
+		await page.user.click(page.screen.getByLabelText("Reset zoom"));
+		assert.ok(await page.screen.findByText("100%"));
+
+		// Copy Mermaid source
+		const copyBtns = page.screen.getAllByLabelText("Copy Mermaid source");
+		await page.user.click(copyBtns[0]!);
+		assert.equal(copied[0], "flowchart TD\n  A[Plugins] --> B[Registry]");
+
 		assert.equal(page.errors.length, 0);
 	});
 });

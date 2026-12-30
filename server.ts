@@ -2,8 +2,10 @@
 // live cross-device sync via Chord's SessionGenui remote, seeded GenuiToolsKind switches,
 // and automatic cleanup on permanent session deletion (SessionRemoved).
 
+import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { pluginFile } from "@earendil-works/chord/plugins";
 import {
 	type Admission,
 	type AdmitSelf,
@@ -17,12 +19,13 @@ import {
 	type Watchable,
 } from "@earendil-works/pi-roam/v1";
 import { switchesValue } from "@earendil-works/pi-roam/v1/harness";
-import { callerOfPrincipal, givesTo } from "@earendil-works/pi-roam/v1/server";
+import { callerOfPrincipal, givesTo, Http } from "@earendil-works/pi-roam/v1/server";
 import { serveToolSwitches } from "@earendil-works/pi-roam/v1/server/harness";
 import { SessionRemoved } from "@earendil-works/pi-roam/v1/server/sessions";
 import { GENUI_SWITCHES, type GenuiSignal, GenuiToolsKind, SessionGenui, type StoredCard } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { genuiPlugin } from "./plugin.ts";
+import { MERMAID_SCRIPT_PATH } from "./routes.ts";
 import { validateAlertExpression } from "./src/openui/alert-expr.ts";
 import { GenuiStore } from "./src/store.ts";
 
@@ -48,8 +51,42 @@ function defaultDbPath(): string {
 
 type SessionListener = (signal: GenuiSignal | null, pinnedCount: number, alertCount: number, notice: string) => void;
 
+let mermaidBytesPromise: Promise<Uint8Array> | null = null;
+
+function loadMermaidBundle(): Promise<Uint8Array> {
+	if (!mermaidBytesPromise) {
+		const filePath = pluginFile("node_modules/mermaid/dist/mermaid.min.js");
+		mermaidBytesPromise = readFile(filePath).then(
+			(buf) => new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength),
+			(err) => {
+				mermaidBytesPromise = null;
+				throw err;
+			},
+		);
+	}
+	return mermaidBytesPromise;
+}
+
 export default defineFacet((host, self) => {
 	serveToolSwitches(host, GenuiToolsKind, GENUI_SWITCHES, GenuiSwitches);
+
+	self.contribute(Http, {
+		scripts: [MERMAID_SCRIPT_PATH],
+		routes: {
+			[`GET ${MERMAID_SCRIPT_PATH}`]: {
+				handler: async () => {
+					const bytes = await loadMermaidBundle();
+					return {
+						kind: "bytes",
+						mime: "application/javascript; charset=utf-8",
+						size: bytes.byteLength,
+						headers: { "Cache-Control": "public, max-age=86400" },
+						read: async (offset, length) => bytes.subarray(offset, offset + length),
+					};
+				},
+			},
+		},
+	});
 
 	const store = new GenuiStore(defaultDbPath());
 	const listeners = new Map<string, Set<SessionListener>>();

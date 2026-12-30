@@ -1,7 +1,7 @@
 {
 	"name": "anw-genui",
 	"version": "0.1.0",
-	"description": "Direct-DOM OpenUI generative cards inline in transcripts and pinned in a live session pane, with dev-native components (Diff, Tests, Acceptance, Decision, GitChanges, Plan, CodeTour), server-backed state, and live git/file/session data.",
+	"description": "Direct-DOM OpenUI generative cards inline in transcripts and pinned in a live session pane, with dev-native components (Diff, Tests, Acceptance, Decision, GitChanges, Plan, CodeTour, Mermaid), server-backed state, and live git/file/session data.",
 	"keywords": [
 		"pi-roam-plugin"
 	],
@@ -20,6 +20,7 @@
 	"dependencies": {
 		"@openuidev/lang-core": "1.4.3",
 		"lucide-react": "^1.96.0",
+		"mermaid": "^12.4.1",
 		"zod": "^4.6.5"
 	},
 	"devDependencies": {

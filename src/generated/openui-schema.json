@@ -169,6 +169,9 @@
 		},
 		"CodeTour": {
 			"$ref": "#/$defs/CodeTour"
+		},
+		"Mermaid": {
+			"$ref": "#/$defs/Mermaid"
 		}
 	},
 	"required": [
@@ -227,7 +230,8 @@
 		"Decision",
 		"GitChanges",
 		"Plan",
-		"CodeTour"
+		"CodeTour",
+		"Mermaid"
 	],
 	"additionalProperties": false,
 	"$defs": {
@@ -2275,6 +2279,22 @@
 			],
 			"additionalProperties": false,
 			"description": "Guided multi-file code walkthrough with highlighted lines and click-to-open at line."
+		},
+		"Mermaid": {
+			"type": "object",
+			"properties": {
+				"chart": {
+					"type": "string"
+				},
+				"title": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"chart"
+			],
+			"additionalProperties": false,
+			"description": "Native theme-aware Mermaid SVG diagram (flowchart, sequence, state, ER, class) with crisp connectors, zoom, and scroll."
 		}
 	},
 	"functions": {
