@@ -285,6 +285,13 @@ export function validateAlertExpression(expr: string): string | null {
 	}
 }
 
+/** Format the display message for a firing card alert, falling back to its condition expression. */
+export function formatAlertMessage(
+	alert: { readonly message?: string; readonly when?: string } | null | undefined,
+): string {
+	return alert?.message || `Condition met: ${alert?.when ?? ""}`;
+}
+
 /** Evaluate a validated `alertWhen` expression against live query results + card state. */
 export function evaluateAlertExpression(expr: string, scope: Record<string, unknown>): boolean {
 	const trimmed = expr.trim();

@@ -47,9 +47,11 @@ import {
 	ThemeProvider,
 	useRendererQuery,
 } from "../generated/openui-web.js";
+import { formatAlertMessage } from "../openui/alert-expr.ts";
 import { GENUI_ACTION_NAMES } from "../openui/dev-specs.ts";
 import { genuiLibrary } from "../openui/library.tsx";
 import { extractQueryStatements } from "../openui/query-extract.ts";
+import { formatFormReply, safeWebUrl, statesEqual } from "./card-helpers.ts";
 import { GenuiHostContext, type GenuiHostContextValue } from "./host-context.tsx";
 import { useLiveHostTools } from "./live-tools.ts";
 import { currentColorScheme, GENUI_DARK_THEME, GENUI_LIGHT_THEME, subscribeColorScheme } from "./theme.ts";
@@ -73,53 +75,6 @@ class CardErrorBoundary extends Component<{ children: ReactNode }, { error: stri
 		}
 		return this.props.children;
 	}
-}
-
-function formatFormReply(baseMessage: string, formState?: Record<string, unknown>): string {
-	if (!formState || Object.keys(formState).length === 0) return baseMessage;
-	const lines: string[] = [];
-	for (const [key, raw] of Object.entries(formState)) {
-		if (key.startsWith("__")) continue;
-		const cleanKey = key.startsWith("$") ? key.slice(1) : key;
-		if (raw && typeof raw === "object" && "value" in raw) {
-			const val = (raw as { value: unknown }).value;
-			if (val !== undefined && val !== "" && val !== null) {
-				lines.push(`${cleanKey}: ${typeof val === "object" ? JSON.stringify(val) : String(val)}`);
-			}
-		} else if (raw !== undefined && raw !== "" && raw !== null) {
-			lines.push(`${cleanKey}: ${typeof raw === "object" ? JSON.stringify(raw) : String(raw)}`);
-		}
-	}
-	if (lines.length === 0) return baseMessage;
-	return `${baseMessage}\n\n${lines.join("\n")}`;
-}
-
-function safeWebUrl(raw: unknown): string | undefined {
-	if (typeof raw !== "string") return undefined;
-	try {
-		const url = new URL(raw);
-		return url.protocol === "http:" || url.protocol === "https:" ? url.toString() : undefined;
-	} catch {
-		return undefined;
-	}
-}
-
-/** Deterministic shallow/deep equality check for persisted card state objects so self-echoes don't remount Renderer. */
-function statesEqual(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
-	const aKeys = Object.keys(a).sort();
-	const bKeys = Object.keys(b).sort();
-	if (aKeys.length !== bKeys.length) return false;
-	for (let i = 0; i < aKeys.length; i++) {
-		const k = aKeys[i]!;
-		if (k !== bKeys[i]) return false;
-		if (a[k] === b[k]) continue;
-		try {
-			if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) return false;
-		} catch {
-			return false;
-		}
-	}
-	return true;
 }
 
 type QueryControl = {
@@ -530,7 +485,7 @@ function CardSurfaceInner(props: CardSurfaceProps) {
 							<div className="anw-genui-alert-banner" role="alert">
 								<BellRing size={14} />
 								<div className="anw-genui-alert-text">
-									<strong>{alert.message || `Condition met: ${alert.when}`}</strong>
+									<strong>{formatAlertMessage(alert)}</strong>
 									{alert.firedAt ? (
 										<span className="anw-genui-alert-time">
 											{" "}

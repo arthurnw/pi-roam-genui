@@ -23,6 +23,7 @@ import { SessionRemoved } from "@earendil-works/pi-roam/v1/server/sessions";
 import { GENUI_SWITCHES, type GenuiSignal, GenuiToolsKind, SessionGenui, type StoredCard } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { genuiPlugin } from "./plugin.ts";
+import { validateAlertExpression } from "./src/openui/alert-expr.ts";
 import { GenuiStore } from "./src/store.ts";
 
 const GenuiSwitches = genuiPlugin.thingValue(GenuiToolsKind, "switches", switchesValue(GENUI_SWITCHES));
@@ -125,12 +126,20 @@ export default defineFacet((host, self) => {
 				list: async ({ pinnedOnly }) => store.listCards(session, { pinnedOnly: pinnedOnly === true }),
 
 				upsert: async (args) => {
+					if (args.alertWhen !== undefined) {
+						const err = validateAlertExpression(args.alertWhen);
+						if (err) throw invalid("args", `genui: invalid alertWhen: ${err}`);
+					}
 					const card = store.upsertCard({ sessionId: session, ...args });
 					notify(session, "agent", card);
 					return card;
 				},
 
 				update: async (args) => {
+					if (args.alertWhen !== undefined) {
+						const err = validateAlertExpression(args.alertWhen);
+						if (err) throw invalid("args", `genui: invalid alertWhen: ${err}`);
+					}
 					const card = store.updateCard({ sessionId: session, ...args });
 					if (!card) throw invalid("args", `genui: card "${args.id}" not found`);
 					notify(session, "agent", card);

@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DEFAULT_ALERT_INTERVAL_SEC, MIN_ALERT_INTERVAL_SEC, type StoredCard } from "../../contract.ts";
 import { PinnedCardsPane } from "../../contract.web.ts";
-import { evaluateAlertExpression } from "../openui/alert-expr.ts";
+import { evaluateAlertExpression, formatAlertMessage } from "../openui/alert-expr.ts";
 import { extractQueryStatements } from "../openui/query-extract.ts";
 import { useLiveHostTools } from "./live-tools.ts";
 import { usePinnedCards } from "./use-pinned-cards.ts";
@@ -102,7 +102,7 @@ function PinnedAlertWatcherActive({
 			notifiedRef.current.add(key);
 			try {
 				const n = new Notification(card.title || `GenUI Alert (${card.id})`, {
-					body: card.alert?.message || `Condition met: ${card.alert?.when}`,
+					body: formatAlertMessage(card.alert),
 				});
 				n.onclick = () => {
 					window.focus();
@@ -138,9 +138,7 @@ function PinnedAlertWatcherActive({
 									</div>
 									<div className="anw-genui-toast-body">
 										<div className="anw-genui-toast-title">{card.title || card.id}</div>
-										<div className="anw-genui-toast-msg">
-											{card.alert?.message || `Condition met: ${card.alert?.when}`}
-										</div>
+										<div className="anw-genui-toast-msg">{formatAlertMessage(card.alert)}</div>
 									</div>
 									<div className="anw-genui-toast-actions">
 										<button

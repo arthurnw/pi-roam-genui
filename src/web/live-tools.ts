@@ -22,6 +22,22 @@ function resolvePath(folder: string, inputPath: string): string {
 	return `${cleanFolder}/${cleanRel}`;
 }
 
+function gitError(error: string, extra?: { branch?: string; base?: string; root?: string; commits?: unknown[] }) {
+	return {
+		ok: false,
+		branch: extra?.branch ?? "",
+		base: extra?.base ?? "",
+		root: extra?.root ?? "",
+		files: [],
+		commits: extra?.commits ?? [],
+		error,
+	};
+}
+
+function fileError(path: string, error: string, size = 0) {
+	return { ok: false, path, size, text: "", data: null, error };
+}
+
 export type LiveToolsOptions = {
 	readonly needVcs?: boolean;
 	readonly needFiles?: boolean;
@@ -140,39 +156,15 @@ export function useLiveHostTools(
 			git: async (args) => {
 				const { vcs, location: loc } = refs.current;
 				if (!vcs || !loc) {
-					return {
-						ok: false,
-						branch: "",
-						base: "",
-						root: "",
-						files: [],
-						commits: [],
-						error: "Session has no active folder or VCS access.",
-					};
+					return gitError("Session has no active folder or VCS access.");
 				}
 				const stackCall = await overlap((ctx) => vcs.stack({ at: loc }, ctx));
 				if (stackCall.kind !== "done") {
-					return {
-						ok: false,
-						branch: "",
-						base: "",
-						root: "",
-						files: [],
-						commits: [],
-						error: stackCall.kind === "failed" ? stackCall.error : "VCS read aborted.",
-					};
+					return gitError(stackCall.kind === "failed" ? stackCall.error : "VCS read aborted.");
 				}
 				const stackRes = stackCall.value;
 				if (stackRes.kind === "none") {
-					return {
-						ok: false,
-						branch: "",
-						base: "",
-						root: "",
-						files: [],
-						commits: [],
-						error: "Folder is not a git repository.",
-					};
+					return gitError("Folder is not a git repository.");
 				}
 				const { stack } = stackRes;
 				const scope = args.scope === "branch" ? "branch" : "uncommitted";
@@ -206,15 +198,12 @@ export function useLiveHostTools(
 
 				const filesCall = await overlap((ctx) => vcs.files({ at: loc, range }, ctx));
 				if (filesCall.kind !== "done") {
-					return {
-						ok: false,
+					return gitError(filesCall.kind === "failed" ? filesCall.error : "Failed to list changed files.", {
 						branch: stack.branch,
 						base: stack.base?.name ?? "",
 						root: stack.root,
-						files: [],
 						commits,
-						error: filesCall.kind === "failed" ? filesCall.error : "Failed to list changed files.",
-					};
+					});
 				}
 				const changed = filesCall.value;
 				return {
@@ -237,33 +226,19 @@ export function useLiveHostTools(
 				const { files, location: loc } = refs.current;
 				const rawPath = typeof args.path === "string" ? args.path.trim() : "";
 				if (!rawPath) {
-					return { ok: false, path: "", size: 0, text: "", data: null, error: "Missing `path` argument." };
+					return fileError("", "Missing `path` argument.");
 				}
 				if (!files || !loc) {
-					return { ok: false, path: rawPath, size: 0, text: "", data: null, error: "Files access unavailable." };
+					return fileError(rawPath, "Files access unavailable.");
 				}
 				const fullPath = resolvePath(loc.folder, rawPath);
 				const readCall = await overlap((ctx) => files.read({ path: fullPath }, ctx));
 				if (readCall.kind !== "done") {
-					return {
-						ok: false,
-						path: rawPath,
-						size: 0,
-						text: "",
-						data: null,
-						error: readCall.kind === "failed" ? readCall.error : "Read cancelled.",
-					};
+					return fileError(rawPath, readCall.kind === "failed" ? readCall.error : "Read cancelled.");
 				}
 				const content = readCall.value;
 				if (content.kind !== "text") {
-					return {
-						ok: false,
-						path: rawPath,
-						size: content.size,
-						text: "",
-						data: null,
-						error: "File is binary or exceeds text size limit.",
-					};
+					return fileError(rawPath, "File is binary or exceeds text size limit.", content.size);
 				}
 				const wantsJson =
 					args.parse === "json" || (args.parse !== "text" && rawPath.toLowerCase().endsWith(".json"));

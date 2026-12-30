@@ -359,7 +359,7 @@ function genuiTools(session: SessionId) {
 				} as JsonValue);
 			},
 		}),
-	};
+	} satisfies Record<GenuiSwitch, ReturnType<typeof defineTool>>;
 }
 
 export default defineFacet((host, self) => {
@@ -372,7 +372,7 @@ export default defineFacet((host, self) => {
 
 	contribute(host, genuiPlugin.id("agent"), (own) => {
 		const session = own.registry(WorkerRuntime).value.session;
-		const allTools = Object.values(genuiTools(session));
+		const toolsBySwitch = genuiTools(session);
 		const remote = own.get(SessionGenui, { session });
 
 		thingHarness(own, GenuiToolsKind, (things) => {
@@ -381,10 +381,7 @@ export default defineFacet((host, self) => {
 			const disabled = nearest.ref.disabled;
 			if (!disabled) return {};
 			const off = disabled.value;
-			const enabledTools = allTools.filter((tool) => {
-				const verb = tool.name.split("__").at(-1) as GenuiSwitch;
-				return !off.includes(verb);
-			});
+			const enabledTools = GENUI_SWITCHES.filter((name) => !off.includes(name)).map((name) => toolsBySwitch[name]);
 			const canDrawOrPin = !off.includes("draw") || !off.includes("pin");
 			return {
 				tools: enabledTools,

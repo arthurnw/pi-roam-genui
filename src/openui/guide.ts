@@ -1,6 +1,8 @@
 // Concise, on-demand OpenUI Lang + dev-native component + live Query guide for agents.
 // Keeping the full catalog out of the base prompt saves tokens until the agent actually draws a card.
 
+import { DEV_COMPONENT_SPECS } from "./dev-specs.ts";
+
 export const PROMPT_SUMMARY = `## GenUI (anw__genui__tools)
 Use interactive OpenUI cards when structured visuals beat prose (diffs, test/acceptance reports, weighted decisions, live git/session/file dashboards, calculators, charts, forms, code tours).
 - Inline cards appear right in the chat (\`draw\`); pinned cards live in the session's **Pinned Cards** pane (\`pin\` or \`draw({ pin: true })\`) — use pins sparingly for live monitors (e.g. CI, git status, active plan).
@@ -103,16 +105,17 @@ Pass \`alertWhen\`, optional \`alertMessage\`, and \`alertIntervalSec\` (default
 };
 
 export const ALL_PART_NAMES = Object.keys(PARTS);
+const DEV_PART_NAMES: readonly string[] = [...DEV_COMPONENT_SPECS.map((s) => s.name), "Query"];
 
 export function buildGuide(requestedParts?: readonly string[]): string {
 	if (!requestedParts || requestedParts.length === 0) {
-		const devList = ["Diff", "Tests", "Acceptance", "Decision", "GitChanges", "Plan", "CodeTour", "Query"];
-		const generalList = ALL_PART_NAMES.filter((p) => !devList.includes(p));
+		const devSet = new Set(DEV_PART_NAMES);
+		const generalList = ALL_PART_NAMES.filter((p) => !devSet.has(p));
 		return [
 			BASICS,
 			"",
 			`### Available parts (pass \`parts: [...]\` to \`guide\` for full signatures)`,
-			`- **Dev-native & live data:** ${devList.join(", ")}`,
+			`- **Dev-native & live data:** ${DEV_PART_NAMES.join(", ")}`,
 			`- **General OpenUI:** ${generalList.join(", ")}`,
 			"",
 			`### Example (live GitChanges card)`,
