@@ -327,8 +327,10 @@ export default defineFacet((_host, self) => {
 	self.contribute(Translations, messages.translations);
 	entryRenderer(self, GenuiCardEntry, GenuiTranscriptEntry);
 
+	// Mounted in `below` (never overflows into mobile's `⋯` controls menu) since this only registers
+	// the composer bridge, PinnedAlertWatcher, and a CodingApp TitleBarItem.
 	composerPart(self, {
-		slot: "controls",
+		slot: "below",
 		part: genuiPlugin.id("titlebar-pinned"),
 		component: PinnedTitleBarButton,
 	});
