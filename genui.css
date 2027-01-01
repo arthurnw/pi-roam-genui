@@ -1502,20 +1502,46 @@
 }
 
 /* Mobile / narrow viewport & touch responsiveness */
-@media (pointer: coarse) {
+@media (pointer: coarse), (width < 48rem) {
 	.anw-genui-toolbar-btn {
-		width: 34px;
-		height: 34px;
+		width: 36px;
+		height: 36px;
 	}
 
 	.anw-genui-mini-btn,
 	.anw-genui-action-btn,
-	.anw-genui-tour-tab {
+	.anw-genui-tour-tab,
+	.anw-genui-tab-btn,
+	.anw-genui-filter-pill {
+		min-height: 36px;
+	}
+
+	.anw-genui-draft-pill {
 		min-height: 32px;
+	}
+
+	.anw-genui-acc-trigger {
+		min-height: 40px;
+	}
+
+	.anw-genui-choice-row {
+		min-height: 44px;
 	}
 
 	.anw-genui-git-file-row {
 		padding: 10px;
+	}
+
+	.anw-genui-search-input,
+	.anw-genui-renderer-body :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select) {
+		font-size: 16px;
+		min-height: 36px;
+	}
+
+	.anw-genui-lightbox-close {
+		top: max(16px, env(safe-area-inset-top, 16px));
+		width: 44px;
+		height: 44px;
 	}
 }
 
@@ -1849,7 +1875,13 @@
 	display: flex;
 	align-items: center;
 	gap: 4px;
+	max-width: 100%;
 	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.anw-genui-tabs-bar::-webkit-scrollbar {
+	display: none;
 }
 
 .anw-genui-tab-btn {
