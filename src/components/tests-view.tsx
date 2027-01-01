@@ -41,15 +41,17 @@ export function TestsView({ title, cases, summary }: TestsProps) {
 						{counts.fail > 0 ? `${counts.fail} failed` : `${counts.pass}/${counts.total} passed`}
 					</span>
 				</div>
-				<div className="anw-genui-filter-pills">
+				<div className="anw-genui-filter-pills" role="tablist">
 					{(["all", "fail", "pass", "skip"] as const).map((k) => {
 						const count = k === "all" ? counts.total : counts[k];
 						if (k !== "all" && count === 0) return null;
 						return (
 							<button
+								aria-selected={filter === k}
 								className={`anw-genui-filter-pill ${filter === k ? "is-active" : ""}`}
 								key={k}
 								onClick={() => setFilter(k)}
+								role="tab"
 								type="button"
 							>
 								{k} ({count})

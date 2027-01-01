@@ -107,12 +107,14 @@ export function CodeTourView({ title, steps }: CodeTourProps) {
 				</div>
 			</div>
 
-			<div className="anw-genui-tour-tabs">
+			<div className="anw-genui-tour-tabs" role="tablist">
 				{safeSteps.map((s, i) => (
 					<button
+						aria-selected={i === index}
 						className={`anw-genui-tour-tab ${i === index ? "is-active" : ""}`}
 						key={`${s.file}:${s.startLine ?? 0}:${s.title}`}
 						onClick={() => goTo(i)}
+						role="tab"
 						type="button"
 					>
 						<span className="anw-genui-tour-idx">{i + 1}</span>

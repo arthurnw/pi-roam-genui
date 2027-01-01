@@ -57,17 +57,21 @@ export function GitChangesView({ title, branch, base, files, commits }: GitChang
 				</div>
 				<div className="anw-genui-panel-actions">
 					{safeCommits.length > 0 ? (
-						<div className="anw-genui-filter-pills">
+						<div className="anw-genui-filter-pills" role="tablist">
 							<button
+								aria-selected={tab === "files"}
 								className={`anw-genui-filter-pill ${tab === "files" ? "is-active" : ""}`}
 								onClick={() => setTab("files")}
+								role="tab"
 								type="button"
 							>
 								Files ({safeFiles.length})
 							</button>
 							<button
+								aria-selected={tab === "commits"}
 								className={`anw-genui-filter-pill ${tab === "commits" ? "is-active" : ""}`}
 								onClick={() => setTab("commits")}
+								role="tab"
 								type="button"
 							>
 								Commits ({safeCommits.length})
