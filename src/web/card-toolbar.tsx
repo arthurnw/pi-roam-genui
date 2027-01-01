@@ -241,7 +241,7 @@ export function CardAlertPanels({
 					</div>
 					{onClearAlert ? (
 						<button
-							className="anw-genui-mini-btn"
+							className="anw-genui-mini-btn is-danger"
 							onClick={onClearAlert}
 							title="Remove alert rule from this card"
 							type="button"

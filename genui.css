@@ -2,6 +2,42 @@
  * Aligned with Pi Roam's Elanor semantic tokens and `svx.look` (quiet tonal separation,
  * compact scannable density, whisper hairlines only where needed, dark & light, desktop & mobile). */
 
+.anw-genui-card,
+.anw-genui-pane,
+.anw-genui-header-btn,
+.anw-genui-toast-stack {
+	/* Soft tonal buttons (Option 1, Elanor-backed) */
+	--genui-btn-tonal-bg: color-mix(in srgb, var(--semantic-color-text-primary, #1b1b18) 5.5%, transparent);
+	--genui-btn-tonal-hover: color-mix(in srgb, var(--semantic-color-text-primary, #1b1b18) 9.5%, transparent);
+	--genui-btn-tonal-sheen: none;
+	--genui-btn-danger-hover: rgba(220, 38, 38, 0.1);
+	--genui-btn-primary-bg: var(--semantic-color-background-fill-inverse, #1b1b18);
+	--genui-btn-primary-text: var(--semantic-color-text-on-inverse-fill, #ffffff);
+}
+
+:root[data-color-scheme="dark"] :is(.anw-genui-card, .anw-genui-pane, .anw-genui-header-btn, .anw-genui-toast-stack) {
+	--genui-btn-tonal-bg: color-mix(in srgb, var(--semantic-color-text-primary, #f4f4f1) 7.5%, transparent);
+	--genui-btn-tonal-hover: color-mix(in srgb, var(--semantic-color-text-primary, #f4f4f1) 12.5%, transparent);
+	--genui-btn-tonal-sheen: inset 0 0.5px 0
+		color-mix(in srgb, var(--semantic-color-text-primary, #f4f4f1) 11%, transparent);
+	--genui-btn-danger-hover: rgba(248, 113, 113, 0.16);
+	--genui-btn-primary-bg: var(--semantic-color-background-fill-inverse, #f4f4f1);
+	--genui-btn-primary-text: var(--semantic-color-text-on-inverse-fill, #141413);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-color-scheme="light"])
+		:is(.anw-genui-card, .anw-genui-pane, .anw-genui-header-btn, .anw-genui-toast-stack) {
+		--genui-btn-tonal-bg: color-mix(in srgb, var(--semantic-color-text-primary, #f4f4f1) 7.5%, transparent);
+		--genui-btn-tonal-hover: color-mix(in srgb, var(--semantic-color-text-primary, #f4f4f1) 12.5%, transparent);
+		--genui-btn-tonal-sheen: inset 0 0.5px 0
+			color-mix(in srgb, var(--semantic-color-text-primary, #f4f4f1) 11%, transparent);
+		--genui-btn-danger-hover: rgba(248, 113, 113, 0.16);
+		--genui-btn-primary-bg: var(--semantic-color-background-fill-inverse, #f4f4f1);
+		--genui-btn-primary-text: var(--semantic-color-text-on-inverse-fill, #141413);
+	}
+}
+
 .anw-genui-card {
 	--genui-surface: color-mix(
 		in srgb,
@@ -137,24 +173,30 @@
 	justify-content: center;
 	width: 26px;
 	height: 26px;
-	border: 1px solid transparent;
+	border: none;
 	border-radius: var(--genui-radius-control);
 	background: transparent;
 	color: var(--semantic-color-text-secondary);
 	cursor: pointer;
 	transition:
 		background-color 120ms ease,
-		color 120ms ease;
+		color 120ms ease,
+		transform 120ms ease;
 }
 
 .anw-genui-toolbar-btn:hover:not(:disabled) {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	background: var(--genui-btn-tonal-bg);
 	color: var(--semantic-color-text-primary);
 }
 
+.anw-genui-toolbar-btn:active:not(:disabled) {
+	background: var(--genui-btn-tonal-hover);
+	transform: scale(0.98);
+}
+
 .anw-genui-toolbar-btn:disabled {
-	opacity: 0.35;
-	cursor: not-allowed;
+	opacity: 0.4;
+	cursor: default;
 }
 
 .anw-genui-toolbar-btn:focus-visible,
@@ -180,6 +222,7 @@
 .anw-genui-toolbar-btn.is-active {
 	background: var(--semantic-color-background-fill-secondary-information);
 	color: var(--semantic-color-text-on-secondary-fill-information);
+	box-shadow: none;
 }
 
 .anw-genui-renderer-body {
@@ -559,7 +602,7 @@
 	align-items: center;
 	gap: 5px;
 	padding: 4px 8px;
-	border: 1px solid transparent;
+	border: none;
 	border-radius: var(--semantic-dimension-radius-small, 8px);
 	background: transparent;
 	color: var(--semantic-color-text-secondary);
@@ -567,12 +610,18 @@
 	cursor: pointer;
 	transition:
 		background-color 120ms ease,
-		color 120ms ease;
+		color 120ms ease,
+		transform 120ms ease;
 }
 
 .anw-genui-header-btn:hover {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	background: var(--genui-btn-tonal-bg);
 	color: var(--semantic-color-text-primary);
+}
+
+.anw-genui-header-btn:active {
+	background: var(--genui-btn-tonal-hover);
+	transform: scale(0.98);
 }
 
 .anw-genui-header-badge {
@@ -684,25 +733,41 @@
 	align-items: center;
 	gap: 5px;
 	padding: 4px 9px;
-	border: 1px solid var(--genui-hairline);
+	border: none;
 	border-radius: var(--genui-radius-control);
-	background: var(--semantic-color-background-canvas);
+	background: var(--genui-btn-tonal-bg);
+	box-shadow: var(--genui-btn-tonal-sheen);
 	color: var(--semantic-color-text-primary);
 	font-size: 0.6875rem;
 	cursor: pointer;
 	transition:
 		background-color 120ms ease,
-		border-color 120ms ease;
+		color 120ms ease,
+		transform 120ms ease;
 }
 
 .anw-genui-mini-btn:hover:not(:disabled) {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
-	border-color: var(--semantic-color-border-edge, var(--semantic-color-border-secondary));
+	background: var(--genui-btn-tonal-hover);
+}
+
+.anw-genui-mini-btn:active:not(:disabled) {
+	transform: scale(0.98);
 }
 
 .anw-genui-mini-btn:disabled {
-	opacity: 0.45;
-	cursor: not-allowed;
+	opacity: 0.4;
+	cursor: default;
+}
+
+.anw-genui-mini-btn.is-danger {
+	border: none;
+	background: transparent;
+	box-shadow: none;
+	color: var(--semantic-color-text-on-secondary-fill-negative, var(--semantic-color-text-danger, #ef4444));
+}
+
+.anw-genui-mini-btn.is-danger:hover:not(:disabled) {
+	background: var(--genui-btn-danger-hover);
 }
 
 .anw-genui-file-chip {
@@ -1236,36 +1301,56 @@
 
 .anw-genui-action-btn {
 	padding: 6px 12px;
-	border: 1px solid var(--genui-hairline);
+	border: none;
 	border-radius: var(--genui-radius-control);
-	background: var(--semantic-color-background-canvas);
+	background: var(--genui-btn-tonal-bg);
+	box-shadow: var(--genui-btn-tonal-sheen);
 	color: var(--semantic-color-text-primary);
 	font-size: var(--semantic-typography-ui-secondary-font-size, 0.75rem);
 	font-weight: 500;
 	cursor: pointer;
 	transition:
 		background-color 120ms ease,
-		opacity 120ms ease;
+		color 120ms ease,
+		opacity 120ms ease,
+		transform 120ms ease;
 }
 
 .anw-genui-action-btn.is-primary {
-	background: var(--semantic-color-background-fill-primary, var(--semantic-color-background-fill-selected));
-	border-color: transparent;
-	color: var(--semantic-color-text-on-primary-fill);
+	border: none;
+	background: var(--genui-btn-primary-bg);
+	box-shadow: none;
+	color: var(--genui-btn-primary-text);
+	font-weight: 600;
+}
+
+.anw-genui-action-btn.is-danger {
+	border: none;
+	background: transparent;
+	box-shadow: none;
+	color: var(--semantic-color-text-on-secondary-fill-negative, var(--semantic-color-text-danger, #ef4444));
 }
 
 .anw-genui-action-btn:hover:not(:disabled) {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	background: var(--genui-btn-tonal-hover);
 }
 
 .anw-genui-action-btn.is-primary:hover:not(:disabled) {
-	background: var(--semantic-color-background-fill-primary-hover, var(--semantic-color-background-fill-selected));
-	opacity: 0.92;
+	background: var(--genui-btn-primary-bg);
+	opacity: 0.9;
+}
+
+.anw-genui-action-btn.is-danger:hover:not(:disabled) {
+	background: var(--genui-btn-danger-hover);
+}
+
+.anw-genui-action-btn:active:not(:disabled) {
+	transform: scale(0.98);
 }
 
 .anw-genui-action-btn:disabled {
-	opacity: 0.5;
-	cursor: not-allowed;
+	opacity: 0.4;
+	cursor: default;
 }
 
 /* GitChanges */
@@ -1493,17 +1578,23 @@
 	padding: 2px 7px;
 	border: none;
 	border-radius: 999px;
-	background: var(--semantic-color-background-fill-secondary);
+	background: var(--genui-btn-tonal-bg);
+	box-shadow: var(--genui-btn-tonal-sheen);
 	color: var(--semantic-color-text-secondary);
 	cursor: pointer;
 	transition:
 		background-color 120ms ease,
-		color 120ms ease;
+		color 120ms ease,
+		transform 120ms ease;
 }
 
 .anw-genui-armed-pill:hover {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	background: var(--genui-btn-tonal-hover);
 	color: var(--semantic-color-text-primary);
+}
+
+.anw-genui-armed-pill:active {
+	transform: scale(0.98);
 }
 
 .anw-genui-armed-pill.is-error {
@@ -1572,19 +1663,26 @@
 
 .anw-genui-alert-dismiss {
 	padding: 3px 9px;
-	border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+	border: none;
 	border-radius: var(--genui-radius-control);
 	background: transparent;
+	box-shadow: none;
 	color: inherit;
 	font-size: 0.6875rem;
 	font-weight: 600;
 	cursor: pointer;
 	flex-shrink: 0;
-	transition: background-color 120ms ease;
+	transition:
+		background-color 120ms ease,
+		transform 120ms ease;
 }
 
 .anw-genui-alert-dismiss:hover {
-	background: color-mix(in srgb, currentColor 10%, transparent);
+	background: var(--genui-btn-danger-hover);
+}
+
+.anw-genui-alert-dismiss:active {
+	transform: scale(0.98);
 }
 
 .anw-genui-header-btn.has-alert {
@@ -1657,11 +1755,23 @@
 	padding: 4px 10px;
 	border: none;
 	border-radius: var(--semantic-dimension-radius-small, 8px);
-	background: var(--semantic-color-background-fill-primary, var(--semantic-color-background-fill-selected));
-	color: var(--semantic-color-text-on-primary-fill);
+	background: var(--genui-btn-primary-bg);
+	box-shadow: none;
+	color: var(--genui-btn-primary-text);
 	font-size: 0.6875rem;
 	font-weight: 600;
 	cursor: pointer;
+	transition:
+		opacity 120ms ease,
+		transform 120ms ease;
+}
+
+.anw-genui-toast-open:hover {
+	opacity: 0.9;
+}
+
+.anw-genui-toast-open:active {
+	transform: scale(0.98);
 }
 
 .anw-genui-toast-close {
@@ -1677,12 +1787,18 @@
 	cursor: pointer;
 	transition:
 		background-color 120ms ease,
-		color 120ms ease;
+		color 120ms ease,
+		transform 120ms ease;
 }
 
 .anw-genui-toast-close:hover {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	background: var(--genui-btn-tonal-bg);
 	color: var(--semantic-color-text-primary);
+}
+
+.anw-genui-toast-close:active {
+	background: var(--genui-btn-tonal-hover);
+	transform: scale(0.98);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1705,6 +1821,7 @@
 	.anw-genui-tab-btn,
 	.anw-genui-armed-pill,
 	.anw-genui-alert-dismiss,
+	.anw-genui-toast-open,
 	.anw-genui-toast-close {
 		transition: none;
 	}
@@ -1835,9 +1952,10 @@
 	gap: 4px;
 	height: 24px;
 	padding: 0 7px;
-	border: 1px solid var(--genui-hairline);
+	border: none;
 	border-radius: 6px;
-	background: transparent;
+	background: var(--genui-btn-tonal-bg);
+	box-shadow: var(--genui-btn-tonal-sheen);
 	color: var(--semantic-color-text-secondary);
 	font-size: 11px;
 	font-weight: 500;
@@ -1845,17 +1963,21 @@
 	transition:
 		background-color 120ms ease,
 		color 120ms ease,
-		border-color 120ms ease;
+		transform 120ms ease;
 }
 
 .anw-genui-draft-pill:hover {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	background: var(--genui-btn-tonal-hover);
 	color: var(--semantic-color-text-primary);
 }
 
+.anw-genui-draft-pill:active {
+	transform: scale(0.98);
+}
+
 .anw-genui-draft-pill.is-draft {
-	border-color: var(--semantic-color-border-accent, var(--semantic-color-text-accent));
 	background: color-mix(in srgb, var(--semantic-color-text-accent) 12%, transparent);
+	box-shadow: none;
 	color: var(--semantic-color-text-accent);
 }
 
@@ -2321,7 +2443,7 @@
 
 .anw-genui-kv-copy:hover {
 	color: var(--semantic-color-text-primary);
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	background: var(--genui-btn-tonal-bg);
 }
 
 /* Json viewer */
