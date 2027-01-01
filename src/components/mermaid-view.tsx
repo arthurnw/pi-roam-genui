@@ -3,7 +3,7 @@
 // resolves Pi Roam / anw.themes semantic tokens to hex for Mermaid's theme engine,
 // serializes Mermaid initialize+render calls, and provides zoom + horizontal scroll + copy controls.
 
-import { Check, Copy, GitBranch, ZoomIn, ZoomOut } from "lucide-react";
+import { Check, Copy, GitBranch, RotateCw, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { MERMAID_SCRIPT_PATH } from "../../routes.ts";
 import type { MermaidProps } from "../openui/dev-specs.ts";
@@ -31,12 +31,23 @@ function loadGenuiMermaid(): Promise<GenuiMermaidApi> {
 			if (existing) {
 				existing.addEventListener(
 					"load",
-					() => (win.mermaid ? resolve(win.mermaid) : reject(new Error("Mermaid did not initialize"))),
+					() => {
+						if (win.mermaid) resolve(win.mermaid);
+						else {
+							existing.remove();
+							reject(new Error("Mermaid did not initialize"));
+						}
+					},
 					{ once: true },
 				);
-				existing.addEventListener("error", () => reject(new Error("Failed to load Mermaid script")), {
-					once: true,
-				});
+				existing.addEventListener(
+					"error",
+					() => {
+						existing.remove();
+						reject(new Error("Failed to load Mermaid script"));
+					},
+					{ once: true },
+				);
 				return;
 			}
 			const script = document.createElement("script");
@@ -44,9 +55,15 @@ function loadGenuiMermaid(): Promise<GenuiMermaidApi> {
 			script.async = true;
 			script.onload = () => {
 				if (win.mermaid) resolve(win.mermaid);
-				else reject(new Error("Mermaid did not initialize"));
+				else {
+					script.remove();
+					reject(new Error("Mermaid did not initialize"));
+				}
 			};
-			script.onerror = () => reject(new Error("Failed to load Mermaid script"));
+			script.onerror = () => {
+				script.remove();
+				reject(new Error("Failed to load Mermaid script"));
+			};
 			document.head.appendChild(script);
 		}).catch((err) => {
 			mermaidLoadPromise = null;
@@ -127,10 +144,16 @@ function readFontFamily(hostEl: HTMLElement | null): string {
 }
 
 function softenSvgCorners(rawSvg: string): string {
-	return rawSvg.replace(/<rect\b([^>]*class="[^"]*(?:label-container|outer)[^"]*"[^>]*)>/g, (match, attrs: string) => {
-		if (/\brx=/.test(attrs)) return match;
-		return `<rect${attrs} rx="8" ry="8">`;
-	});
+	// Strip Mermaid's inline <style> block: Pi Roam's strict CSP (`style-src 'self'`) blocks
+	// inline <style> tags anyway, and genui.css provides theme-aware rules for all Mermaid SVG elements.
+	const withoutInlineStyle = rawSvg.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "");
+	return withoutInlineStyle.replace(
+		/<rect\b([^>]*class="[^"]*(?:label-container|outer)[^"]*"[^>]*)>/g,
+		(match, attrs: string) => {
+			if (/\brx=/.test(attrs)) return match;
+			return `<rect${attrs} rx="8" ry="8">`;
+		},
+	);
 }
 
 function cleanupMermaidOrphan(id: string): void {
@@ -151,6 +174,7 @@ export function MermaidView(props: MermaidProps & { readonly loadMermaid?: () =>
 	const [error, setError] = useState<string | null>(null);
 	const [zoomIdx, setZoomIdx] = useState<number>(1);
 	const [copied, setCopied] = useState(false);
+	const [retryTick, setRetryTick] = useState(0);
 
 	const trimmedChart = (chart ?? "").trim();
 	const zoom = ZOOM_STEPS[zoomIdx] ?? 1;
@@ -193,7 +217,7 @@ export function MermaidView(props: MermaidProps & { readonly loadMermaid?: () =>
 		);
 		const fontFamily = readFontFamily(el);
 
-		const renderId = `genui_mmd_${uid}_${Math.random().toString(36).slice(2, 7)}`;
+		const renderId = `genui_mmd_${uid}_${retryTick}_${Math.random().toString(36).slice(2, 7)}`;
 
 		void enqueueRender(async () => {
 			if (cancelled) return;
@@ -296,7 +320,7 @@ export function MermaidView(props: MermaidProps & { readonly loadMermaid?: () =>
 		return () => {
 			cancelled = true;
 		};
-	}, [trimmedChart, uid, themeSignature, loadMermaid]);
+	}, [trimmedChart, uid, themeSignature, loadMermaid, retryTick]);
 
 	const handleCopy = async () => {
 		const ok = await host.copyText(trimmedChart);
@@ -346,6 +370,21 @@ export function MermaidView(props: MermaidProps & { readonly loadMermaid?: () =>
 								<ZoomIn size={12} />
 							</button>
 						</div>
+					) : null}
+					{error ? (
+						<button
+							aria-label="Retry Mermaid render"
+							className="anw-genui-mini-btn"
+							onClick={() => {
+								setError(null);
+								setRetryTick((n) => n + 1);
+							}}
+							title="Retry Mermaid render"
+							type="button"
+						>
+							<RotateCw size={12} />
+							<span>Retry</span>
+						</button>
 					) : null}
 					<button
 						aria-label="Copy Mermaid source"

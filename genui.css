@@ -295,6 +295,161 @@
 	max-width: 100%;
 	height: auto;
 	display: block;
+	font-family: var(--primitive-font-family-sans, ui-sans-serif, system-ui, -apple-system, sans-serif);
+	font-size: 13px;
+	color: var(--semantic-color-text-primary);
+}
+
+/* CSP-safe Mermaid SVG styling (Pi Roam's `style-src 'self'` blocks Mermaid's inline <style>) */
+.anw-genui-mermaid-svg svg path,
+.anw-genui-mermaid-svg svg line,
+.anw-genui-mermaid-svg svg polyline {
+	fill: none;
+	stroke: var(--semantic-color-text-secondary);
+	stroke-width: 1.5px;
+}
+
+.anw-genui-mermaid-svg svg text,
+.anw-genui-mermaid-svg svg tspan {
+	fill: var(--semantic-color-text-primary);
+	stroke: none;
+	font-family: var(--primitive-font-family-sans, ui-sans-serif, system-ui, -apple-system, sans-serif);
+}
+
+.anw-genui-mermaid-svg svg foreignObject {
+	overflow: visible;
+}
+
+.anw-genui-mermaid-svg svg foreignObject p,
+.anw-genui-mermaid-svg svg foreignObject span,
+.anw-genui-mermaid-svg svg foreignObject div {
+	margin: 0;
+	color: var(--semantic-color-text-primary);
+	font-size: 12.5px;
+	line-height: 1.35;
+}
+
+/* Flowchart nodes */
+.anw-genui-mermaid-svg svg .node rect,
+.anw-genui-mermaid-svg svg .node circle,
+.anw-genui-mermaid-svg svg .node ellipse,
+.anw-genui-mermaid-svg svg .node polygon,
+.anw-genui-mermaid-svg svg .node path,
+.anw-genui-mermaid-svg svg .basic.label-container {
+	fill: var(--semantic-color-background-surface, var(--semantic-color-background-canvas));
+	stroke: var(--semantic-color-border-edge, var(--semantic-color-border-secondary));
+	stroke-width: 1.25px;
+}
+
+.anw-genui-mermaid-svg svg .node .label,
+.anw-genui-mermaid-svg svg .nodeLabel {
+	color: var(--semantic-color-text-primary);
+	fill: var(--semantic-color-text-primary);
+	text-align: center;
+}
+
+/* Clusters / subgraphs */
+.anw-genui-mermaid-svg svg .cluster rect {
+	fill: var(--semantic-color-background-fill-secondary);
+	stroke: var(--semantic-color-border-edge, var(--semantic-color-border-secondary));
+	stroke-width: 1px;
+	rx: 8px;
+	ry: 8px;
+}
+
+.anw-genui-mermaid-svg svg .cluster-label,
+.anw-genui-mermaid-svg svg .cluster-label span,
+.anw-genui-mermaid-svg svg .cluster-label p,
+.anw-genui-mermaid-svg svg .cluster-label text {
+	color: var(--semantic-color-text-secondary);
+	fill: var(--semantic-color-text-secondary);
+	font-size: 11.5px;
+	font-weight: 600;
+}
+
+/* Edges, arrowheads, and edge labels */
+.anw-genui-mermaid-svg svg .flowchart-link,
+.anw-genui-mermaid-svg svg .edgePath .path,
+.anw-genui-mermaid-svg svg path.transition,
+.anw-genui-mermaid-svg svg .relation {
+	fill: none;
+	stroke: var(--semantic-color-text-secondary);
+	stroke-width: 1.5px;
+}
+
+.anw-genui-mermaid-svg svg marker path,
+.anw-genui-mermaid-svg svg .arrowheadPath,
+.anw-genui-mermaid-svg svg .marker {
+	fill: var(--semantic-color-text-secondary);
+	stroke: var(--semantic-color-text-secondary);
+	stroke-width: 1px;
+}
+
+.anw-genui-mermaid-svg svg .edgeLabel rect,
+.anw-genui-mermaid-svg svg .labelBkg {
+	fill: var(--semantic-color-background-canvas);
+	background-color: var(--semantic-color-background-canvas);
+	stroke: none;
+	opacity: 0.94;
+}
+
+.anw-genui-mermaid-svg svg .edgeLabel,
+.anw-genui-mermaid-svg svg .edgeLabel p,
+.anw-genui-mermaid-svg svg .edgeLabel span {
+	color: var(--semantic-color-text-secondary);
+	fill: var(--semantic-color-text-secondary);
+	font-size: 11.5px;
+	background-color: var(--semantic-color-background-canvas);
+	padding: 1px 5px;
+	border-radius: 4px;
+}
+
+/* Sequence diagrams */
+.anw-genui-mermaid-svg svg .actor,
+.anw-genui-mermaid-svg svg .labelBox {
+	fill: var(--semantic-color-background-surface, var(--semantic-color-background-canvas));
+	stroke: var(--semantic-color-border-edge, var(--semantic-color-border-secondary));
+	stroke-width: 1.25px;
+}
+
+.anw-genui-mermaid-svg svg .actor-line,
+.anw-genui-mermaid-svg svg .loopLine {
+	fill: none;
+	stroke: var(--semantic-color-border-edge, var(--semantic-color-border-secondary));
+	stroke-width: 1px;
+	stroke-dasharray: 4 3;
+}
+
+.anw-genui-mermaid-svg svg .note {
+	fill: var(--semantic-color-background-fill-secondary);
+	stroke: var(--semantic-color-border-edge, var(--semantic-color-border-secondary));
+	stroke-width: 1px;
+}
+
+/* State, class, and ER diagrams */
+.anw-genui-mermaid-svg svg .statediagram-state rect.basic,
+.anw-genui-mermaid-svg svg .classGroup rect,
+.anw-genui-mermaid-svg svg .er.entityBox {
+	fill: var(--semantic-color-background-surface, var(--semantic-color-background-canvas));
+	stroke: var(--semantic-color-border-edge, var(--semantic-color-border-secondary));
+	stroke-width: 1.25px;
+}
+
+.anw-genui-mermaid-svg svg .statediagram-cluster rect,
+.anw-genui-mermaid-svg svg .er.attributeBoxOdd {
+	fill: var(--semantic-color-background-fill-secondary);
+	stroke: var(--semantic-color-border-edge, var(--semantic-color-border-secondary));
+}
+
+.anw-genui-mermaid-svg svg .er.attributeBoxEven {
+	fill: var(--semantic-color-background-canvas);
+	stroke: var(--semantic-color-border-edge, var(--semantic-color-border-secondary));
+}
+
+.anw-genui-mermaid-svg svg .state-start,
+.anw-genui-mermaid-svg svg .state-end {
+	fill: var(--semantic-color-text-secondary);
+	stroke: var(--semantic-color-text-secondary);
 }
 
 .anw-genui-mermaid-viewport.is-zoomed .anw-genui-mermaid-svg svg {

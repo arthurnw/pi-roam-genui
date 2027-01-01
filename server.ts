@@ -67,27 +67,31 @@ function loadMermaidBundle(): Promise<Uint8Array> {
 	return mermaidBytesPromise;
 }
 
-export default defineFacet((host, self) => {
-	serveToolSwitches(host, GenuiToolsKind, GENUI_SWITCHES, GenuiSwitches);
-
-	self.contribute(Http, {
+export function mermaidHttpContribution(loadBundle: () => Promise<Uint8Array> = loadMermaidBundle) {
+	return {
 		scripts: [MERMAID_SCRIPT_PATH],
 		routes: {
 			[`GET ${MERMAID_SCRIPT_PATH}`]: {
-				public: true,
+				public: true as const,
 				handler: async () => {
-					const bytes = await loadMermaidBundle();
+					const bytes = await loadBundle();
 					return {
-						kind: "bytes",
+						kind: "bytes" as const,
 						mime: "application/javascript; charset=utf-8",
 						size: bytes.byteLength,
 						headers: { "Cache-Control": "public, max-age=86400" },
-						read: async (offset, length) => bytes.subarray(offset, offset + length),
+						read: async (offset: number, length: number) => bytes.subarray(offset, offset + length),
 					};
 				},
 			},
 		},
-	});
+	};
+}
+
+export default defineFacet((host, self) => {
+	serveToolSwitches(host, GenuiToolsKind, GENUI_SWITCHES, GenuiSwitches);
+
+	self.contribute(Http, mermaidHttpContribution());
 
 	const store = new GenuiStore(defaultDbPath());
 	const listeners = new Map<string, Set<SessionListener>>();

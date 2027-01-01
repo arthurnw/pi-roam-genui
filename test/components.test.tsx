@@ -247,6 +247,35 @@ describe("anw.genui dev components (browser)", () => {
 		assert.equal(page.errors.length, 0);
 	});
 
+	it("retries MermaidView after a transient loader failure", async () => {
+		const page = await componentPage();
+		const { host } = makeMockHost();
+		let attempts = 0;
+
+		const loadMermaid = async (): Promise<GenuiMermaidApi> => {
+			attempts += 1;
+			if (attempts === 1) throw new Error("Failed to load Mermaid script");
+			return {
+				initialize: () => {},
+				render: async () => ({
+					svg: `<svg viewBox="0 0 80 30"><text>Recovered OK</text></svg>`,
+				}),
+			};
+		};
+
+		page.render(
+			<GenuiHostContext.Provider value={host}>
+				<MermaidView chart={"flowchart TD\n  A --> B"} loadMermaid={loadMermaid} title="Retry Flow" />
+			</GenuiHostContext.Provider>,
+		);
+
+		assert.ok(await page.screen.findByText(/Mermaid diagram error: Failed to load Mermaid script/));
+		await page.user.click(page.screen.getByLabelText("Retry Mermaid render"));
+		assert.ok(await page.screen.findByText("Recovered OK"));
+		assert.equal(attempts, 2);
+		assert.equal(page.errors.length, 0);
+	});
+
 	it("renders P1 components (Choices, LocalMedia, SessionCard, Tabs, Accordion, Stat, KeyValue, Json)", async () => {
 		const page = await componentPage();
 		const drafts: string[] = [];
