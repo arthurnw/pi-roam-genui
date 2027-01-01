@@ -74,6 +74,7 @@ export default defineFacet((host, self) => {
 		scripts: [MERMAID_SCRIPT_PATH],
 		routes: {
 			[`GET ${MERMAID_SCRIPT_PATH}`]: {
+				public: true,
 				handler: async () => {
 					const bytes = await loadMermaidBundle();
 					return {
